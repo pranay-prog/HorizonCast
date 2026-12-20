@@ -3,7 +3,11 @@ import { Suspense } from "react";
 import { AlertSetup } from "@/components/AlertSetup";
 import { SkySkeleton } from "@/components/Skeletons";
 
-export const metadata: Metadata = { title: "Sunrise alerts" };
+export const metadata: Metadata = {
+  title: "Sunrise alerts on Telegram",
+  description: "Get a Telegram message the evening before when a sunrise at your favourite east coast beach is worth waking up for.",
+  alternates: { canonical: "/alerts" },
+};
 
 export default function AlertsPage() {
   const bot = process.env.NEXT_PUBLIC_TELEGRAM_BOT?.replace(/^@/, "") || null;

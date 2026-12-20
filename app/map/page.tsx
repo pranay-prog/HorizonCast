@@ -8,7 +8,11 @@ import { parseEvent } from "@/lib/copy";
 import { getForecast } from "@/lib/data";
 import { addDays, dayLabel, nextEvent, nextEventDate, shortDay } from "@/lib/time";
 
-export const metadata: Metadata = { title: "Coast map" };
+export const metadata: Metadata = {
+  title: "Sunrise & sunset map of India's coast",
+  description: "Map of tomorrow's sunrise scores on the east coast and sunset scores on the west coast, beach by beach.",
+  alternates: { canonical: "/map" },
+};
 
 export default function MapPage({ searchParams }: { searchParams: Promise<{ e?: string }> }) {
   return (

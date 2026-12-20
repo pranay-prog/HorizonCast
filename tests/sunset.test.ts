@@ -116,3 +116,19 @@ describe("spot catalogue", () => {
     }
   });
 });
+
+describe("New Year page dates", async () => {
+  const { newYearDates, showNewYearBanner, forecastOpens } = await import("../lib/new-year");
+  it("targets the coming New Year until 1 January", () => {
+    expect(newYearDates(ist("2026-12-21T10:00:00"))).toEqual({ year: 2027, lastSunset: "2026-12-31", firstSunrise: "2027-01-01" });
+    expect(newYearDates(ist("2027-01-01T08:00:00")).year).toBe(2027);
+    expect(newYearDates(ist("2027-01-02T08:00:00")).year).toBe(2028);
+  });
+  it("shows the banner from 15 Dec to 1 Jan", () => {
+    expect(showNewYearBanner(ist("2026-12-14T12:00:00"))).toBe(false);
+    expect(showNewYearBanner(ist("2026-12-15T12:00:00"))).toBe(true);
+    expect(showNewYearBanner(ist("2027-01-01T12:00:00"))).toBe(true);
+    expect(showNewYearBanner(ist("2027-01-02T12:00:00"))).toBe(false);
+    expect(forecastOpens("2027-01-01")).toBe("2026-12-30");
+  });
+});

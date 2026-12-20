@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { HomeHero } from "@/components/HomeHero";
@@ -6,9 +7,17 @@ import { RailCard, RegionSummary } from "@/components/SpotCards";
 import { EventSwitch } from "@/components/EventSwitch";
 import { EVENT_COPY, parseEvent } from "@/lib/copy";
 import { getForecast } from "@/lib/data";
+import { newYearDates, showNewYearBanner } from "@/lib/new-year";
+import Link from "next/link";
 import { REGIONS_FOR, type SunEvent } from "@/lib/spots-data";
 import { isStale, nextUpdate, scheduleText } from "@/lib/sync";
 import { dayLabel, formatTime, nextEvent, nextEventDate, shortDay } from "@/lib/time";
+
+export const metadata: Metadata = {
+  description:
+    "Sunrise time and forecast for 48 east coast beaches and sunset time and forecast for 38 west coast beaches in India: will you see the sun, how colourful will it be, and when to arrive.",
+  alternates: { canonical: "/" },
+};
 
 export default function Home({ searchParams }: { searchParams: Promise<{ e?: string }> }) {
   return (
@@ -22,6 +31,7 @@ export default function Home({ searchParams }: { searchParams: Promise<{ e?: str
         </div>
         <p className="hidden text-sm text-mist-400 sm:block">Sunrises in the east · sunsets in the west</p>
       </header>
+      <h1 className="sr-only">Sunrise and sunset forecasts for India&apos;s beaches</h1>
       <Suspense fallback={<HomeSkeleton />}>
         <HomeContent searchParams={searchParams} />
       </Suspense>
@@ -36,7 +46,23 @@ async function HomeContent({ searchParams }: { searchParams: Promise<{ e?: strin
   const copy = EVENT_COPY[event];
   const date = nextEventDate(now, event);
   const spots = await getForecast(date, event);
-  const switcher = <EventSwitch event={event} path="/" className="self-start" />;
+  const ny = showNewYearBanner(now) ? newYearDates(now) : null;
+  const switcher = (
+    <>
+      {ny && (
+        <Link
+          href="/new-year"
+          className="flex items-center justify-between gap-3 rounded-2xl border border-ember/30 bg-gradient-to-r from-magenta/20 to-ember/20 px-4 py-3 text-sm transition hover:from-magenta/30 hover:to-ember/30 focus-visible:outline-2 focus-visible:outline-sun"
+        >
+          <span>
+            <b className="font-medium text-mist-100">New Year {ny.year}:</b> where to watch the last sunset and first sunrise
+          </span>
+          <span aria-hidden className="text-ember">→</span>
+        </Link>
+      )}
+      <EventSwitch event={event} path="/" className="self-start" />
+    </>
+  );
 
   if (!spots.length) {
     return (

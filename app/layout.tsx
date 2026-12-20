@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Fraunces, Geist, Geist_Mono } from "next/font/google";
 import { BottomNav } from "@/components/BottomNav";
 import { ServiceWorker } from "@/components/ServiceWorker";
+import { SITE_URL } from "@/lib/site";
 import { THEME_BOOT_SCRIPT } from "@/lib/themes";
 import "./globals.css";
 
@@ -9,13 +10,13 @@ const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 const fraunces = Fraunces({ variable: "--font-fraunces", subsets: ["latin"], axes: ["opsz", "SOFT"] });
 
-const SITE_URL =
-  process.env.NEXT_PUBLIC_SITE_URL ??
-  (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "http://localhost:3000");
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: { default: "Golden Coast · Sunrise and sunset forecasts for India's beaches", template: "%s · Golden Coast" },
+  keywords: ["sunrise time today", "sunset time today", "sunrise forecast", "sunset forecast", "India beaches", "Goa sunset", "Kerala sunset", "Puri sunrise", "Kanyakumari sunrise", "golden hour"],
+  openGraph: { type: "website", siteName: "Golden Coast", locale: "en_IN" },
+  twitter: { card: "summary_large_image" },
   description:
     "Sunrise forecasts for 48 east coast beaches (Digha to Kanyakumari) and sunset forecasts for 38 west coast beaches (Mumbai to Kanyakumari). Cloud layers, haze and model agreement turned into one score.",
   applicationName: "Golden Coast",

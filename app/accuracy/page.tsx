@@ -4,7 +4,11 @@ import { SkySkeleton } from "@/components/Skeletons";
 import { getAccuracy } from "@/lib/data";
 import { REGION_LABEL, type Region } from "@/lib/spots-data";
 
-export const metadata: Metadata = { title: "How accurate is it?" };
+export const metadata: Metadata = {
+  title: "How accurate is it?",
+  description: "How the sunrise and sunset scores are calculated and how they compare with what people actually saw.",
+  alternates: { canonical: "/accuracy" },
+};
 
 export default function AccuracyPage() {
   return (

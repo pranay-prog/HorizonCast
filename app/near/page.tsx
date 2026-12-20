@@ -7,7 +7,11 @@ import { EventSwitch } from "@/components/EventSwitch";
 import { parseEvent } from "@/lib/copy";
 import { addDays, dayLabel, nextEvent, nextEventDate, shortDay } from "@/lib/time";
 
-export const metadata: Metadata = { title: "Where should I go?" };
+export const metadata: Metadata = {
+  title: "Best sunrise or sunset near me",
+  description: "Find the best sunrise or sunset beach within driving distance of Mumbai, Goa, Bengaluru, Kochi, Chennai, Kolkata and more, and when to leave.",
+  alternates: { canonical: "/near" },
+};
 
 export default function NearPage({ searchParams }: { searchParams: Promise<{ e?: string }> }) {
   return (
