@@ -17,7 +17,7 @@ export function AlertSetup({ botName }: { botName: string | null }) {
   const saved = useSavedSpots();
   const fromUrl = params.get("spot");
   const [picked, setPicked] = useState<string[] | null>(null);
-  const initial = useMemo(() => [...new Set([fromUrl, ...saved].filter((s): s is string => !!s && SPOTS.some((x) => x.slug === s)))].slice(0, MAX), [fromUrl, saved]);
+  const initial = useMemo(() => [...new Set([fromUrl, ...saved].filter((s): s is string => !!s && SPOTS.some((x) => x.slug === s && x.events.includes("sunrise"))))].slice(0, MAX), [fromUrl, saved]);
   const spots = picked ?? initial;
 
   const [threshold, setThreshold] = useState<number>(65);
@@ -174,7 +174,7 @@ export function AlertSetup({ botName }: { botName: string | null }) {
           <header className="flex items-center gap-3 border-b border-white/5 bg-[#17212b] px-4 py-3">
             <span aria-hidden className="grid size-9 place-items-center rounded-full bg-gradient-to-b from-magenta to-ember text-sm">🌅</span>
             <span>
-              <span className="block text-sm font-medium">Sunrise Coast</span>
+              <span className="block text-sm font-medium">Golden Coast</span>
               <span className="block text-[11px] text-mist-400">bot · example at 9:00 PM</span>
             </span>
           </header>

@@ -1,12 +1,18 @@
 /**
- * Hand-curated sunrise spots, listed in coast order from north-east (Bakkhali)
+ * Hand-curated spots: east coast sunrise beaches, then west coast sunset beaches.
+ * East coast sunrise spots, listed in coast order from north-east (Bakkhali)
  * to south (Kanyakumari). Coordinates and facing directions are approximate and
  * marked `verified: false` until someone checks them on a map / in person.
  *
  * region: north = West Bengal + Odisha, central = Andhra Pradesh,
  *         south  = Tamil Nadu + Puducherry
  */
-export type Region = "north" | "central" | "south";
+export type Region = "north" | "central" | "south" | "konkan" | "goa" | "karnataka" | "kerala";
+export type SunEvent = "sunrise" | "sunset";
+
+export const EAST_REGIONS: Region[] = ["north", "central", "south"];
+export const WEST_REGIONS: Region[] = ["konkan", "goa", "karnataka", "kerala"];
+export const REGIONS_FOR: Record<SunEvent, Region[]> = { sunrise: EAST_REGIONS, sunset: WEST_REGIONS };
 
 export interface Spot {
   id: number;
@@ -18,6 +24,8 @@ export interface Spot {
   lon: number;
   /** Compass direction the beach faces (sea horizon), degrees. */
   facingAz: number;
+  /** Which sun events this spot is forecast for: east coast = sunrise, west coast = sunset. */
+  events: SunEvent[];
   horizonNote?: string;
   notes?: string;
   safetyNote?: string;
@@ -81,18 +89,72 @@ const ROWS: Row[] = [
   ["kanyakumari", "Kanyakumari Sunrise Point", "south", "Tamil Nadu", 8.078, 77.555, 140, { horizonNote: "Vivekananda Rock sits in the south-east view." }],
 ];
 
-export const SPOTS: Spot[] = ROWS.map(([slug, name, region, state, lat, lon, facingAz, extra], i) => ({
-  id: i + 1,
-  slug,
-  name,
-  region,
-  state,
-  lat,
-  lon,
-  facingAz,
-  ...extra,
-  verified: false,
-}));
+/** West coast sunset spots, Mumbai (north) to Kanyakumari (south). */
+const WEST_ROWS: Row[] = [
+  // ── Maharashtra (Konkan) ──
+  ["juhu", "Juhu Beach", "konkan", "Maharashtra", 19.099, 72.827, 270, { safetyNote: "Very crowded at sunset on weekends." }],
+  ["girgaon-chowpatty", "Girgaon Chowpatty", "konkan", "Maharashtra", 18.955, 72.814, 255, { notes: "Marine Drive's 'Queen's Necklace' lights up after sunset." }],
+  ["alibag", "Alibag", "konkan", "Maharashtra", 18.641, 72.872, 265, { horizonNote: "Kolaba Fort sits offshore." }],
+  ["kashid", "Kashid", "konkan", "Maharashtra", 18.439, 72.899, 260, { notes: "White sand between wooded hills." }],
+  ["murud", "Murud", "konkan", "Maharashtra", 18.327, 72.96, 255, { horizonNote: "Janjira sea fort to the south-west." }],
+  ["diveagar", "Diveagar", "konkan", "Maharashtra", 18.172, 72.99, 255],
+  ["shrivardhan", "Shrivardhan", "konkan", "Maharashtra", 18.043, 73.014, 260],
+  ["harihareshwar", "Harihareshwar", "konkan", "Maharashtra", 17.989, 73.023, 260, { safetyNote: "Rocky shore: keep off the wet rocks at high tide." }],
+  ["ganpatipule", "Ganpatipule", "konkan", "Maharashtra", 17.145, 73.264, 260, { notes: "Temple beach with a clean western horizon." }],
+  ["bhatye", "Bhatye (Ratnagiri)", "konkan", "Maharashtra", 16.976, 73.29, 255],
+  ["tarkarli", "Tarkarli", "konkan", "Maharashtra", 16.04, 73.463, 255, { horizonNote: "Sindhudurg Fort to the north-west." }],
+  ["vengurla", "Sagareshwar (Vengurla)", "konkan", "Maharashtra", 15.846, 73.629, 255],
+  // ── Goa ──
+  ["arambol", "Arambol", "goa", "Goa", 15.686, 73.704, 265, { notes: "Drum circle at sunset most evenings." }],
+  ["vagator", "Vagator", "goa", "Goa", 15.601, 73.734, 270, { notes: "Watch from the Chapora Fort cliffs above." }],
+  ["anjuna", "Anjuna", "goa", "Goa", 15.574, 73.74, 265],
+  ["calangute", "Calangute", "goa", "Goa", 15.544, 73.755, 260, { safetyNote: "Busy; swim only between the lifeguard flags." }],
+  ["miramar", "Miramar", "goa", "Goa", 15.48, 73.807, 260],
+  ["colva", "Colva", "goa", "Goa", 15.279, 73.911, 255],
+  ["palolem", "Palolem", "goa", "Goa", 15.01, 74.023, 250, { notes: "Crescent bay framed by palms." }],
+  // ── Karnataka ──
+  ["karwar", "Karwar (Tagore Beach)", "karnataka", "Karnataka", 14.804, 74.117, 255, { horizonNote: "Islands dot the western horizon." }],
+  ["kudle", "Kudle Beach (Gokarna)", "karnataka", "Karnataka", 14.529, 74.313, 255],
+  ["om-beach", "Om Beach (Gokarna)", "karnataka", "Karnataka", 14.519, 74.318, 250, { safetyNote: "Strong currents; don't swim near the rocks." }],
+  ["murudeshwar", "Murudeshwar", "karnataka", "Karnataka", 14.094, 74.484, 265, { notes: "Giant Shiva statue on the headland." }],
+  ["maravanthe", "Maravanthe", "karnataka", "Karnataka", 13.704, 74.642, 265, { notes: "Highway between the sea and the Souparnika river." }],
+  ["malpe", "Malpe", "karnataka", "Karnataka", 13.35, 74.701, 260, { horizonNote: "St Mary's Islands offshore." }],
+  ["kaup", "Kaup Lighthouse", "karnataka", "Karnataka", 13.227, 74.742, 260],
+  ["panambur", "Panambur (Mangaluru)", "karnataka", "Karnataka", 12.937, 74.8, 265, { horizonNote: "Ships waiting for New Mangalore Port." }],
+  // ── Kerala ──
+  ["bekal", "Bekal Fort", "kerala", "Kerala", 12.392, 75.033, 245, { notes: "Watch from the fort ramparts." }],
+  ["payyambalam", "Payyambalam (Kannur)", "kerala", "Kerala", 11.88, 75.356, 245],
+  ["kappad", "Kappad", "kerala", "Kerala", 11.381, 75.719, 245],
+  ["kozhikode", "Kozhikode Beach", "kerala", "Kerala", 11.262, 75.768, 250],
+  ["cherai", "Cherai", "kerala", "Kerala", 10.142, 76.178, 265, { notes: "Backwaters on one side, sea on the other." }],
+  ["fort-kochi", "Fort Kochi", "kerala", "Kerala", 9.966, 76.242, 265, { notes: "Chinese fishing nets against the sunset." }],
+  ["marari", "Marari", "kerala", "Kerala", 9.601, 76.298, 260],
+  ["alappuzha", "Alappuzha Beach", "kerala", "Kerala", 9.493, 76.317, 260, { horizonNote: "Old pier ruins in the view." }],
+  ["varkala", "Varkala Cliff", "kerala", "Kerala", 8.733, 76.703, 250, { safetyNote: "Unfenced cliff edge: stay back after dark." }],
+  ["kovalam", "Kovalam", "kerala", "Kerala", 8.399, 76.978, 230, { horizonNote: "Lighthouse headland to the south." }],
+  ["kanyakumari-sunset", "Kanyakumari Sunset Point", "kerala", "Tamil Nadu", 8.082, 77.537, 235, { notes: "The one place in India where you can watch the sun set over the sea and rise over it the next morning." }],
+];
+
+const toSpot =
+  (event: SunEvent, offset: number) =>
+  ([slug, name, region, state, lat, lon, facingAz, extra]: Row, i: number): Spot => ({
+    id: offset + i + 1,
+    slug,
+    name,
+    region,
+    state,
+    lat,
+    lon,
+    facingAz,
+    events: [event],
+    ...extra,
+    verified: false,
+  });
+
+/** IDs are stable: east coast spots keep 1–48, west coast spots start at 49. */
+export const SPOTS: Spot[] = [...ROWS.map(toSpot("sunrise", 0)), ...WEST_ROWS.map(toSpot("sunset", ROWS.length))];
+
+export const spotsFor = (event: SunEvent) => SPOTS.filter((s) => s.events.includes(event));
 
 export const SPOTS_BY_SLUG = new Map(SPOTS.map((s) => [s.slug, s]));
 
@@ -100,4 +162,8 @@ export const REGION_LABEL: Record<Region, string> = {
   north: "West Bengal & Odisha",
   central: "Andhra Pradesh",
   south: "Tamil Nadu & Puducherry",
+  konkan: "Mumbai & Konkan",
+  goa: "Goa",
+  karnataka: "Karnataka",
+  kerala: "Kerala & Kanyakumari",
 };

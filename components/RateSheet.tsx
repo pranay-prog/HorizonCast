@@ -12,6 +12,7 @@ interface Props {
   slug: string;
   name: string;
   date: string;
+  event?: "sunrise" | "sunset";
 }
 
 type Photo = { blob: Blob; colourfulness: number; preview: string };
@@ -25,14 +26,14 @@ export function RateButton(props: Props) {
         onClick={() => setOpen(true)}
         className="inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-magenta to-ember px-5 py-3 text-sm font-semibold text-night shadow-[0_10px_30px_-10px_#ee4f8a] transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sun"
       >
-        <Sun size={18} aria-hidden /> I&apos;m here: rate this sunrise
+        <Sun size={18} aria-hidden /> I&apos;m here: rate this {props.event ?? "sunrise"}
       </button>
       <AnimatePresence>{open && <RateSheet {...props} onClose={() => setOpen(false)} />}</AnimatePresence>
     </>
   );
 }
 
-function RateSheet({ slug, name, date, onClose }: Props & { onClose: () => void }) {
+function RateSheet({ slug, name, date, event = "sunrise", onClose }: Props & { onClose: () => void }) {
   const router = useRouter();
   const [sunVisible, setSunVisible] = useState<boolean | null>(null);
   const [stars, setStars] = useState(0);
@@ -74,7 +75,7 @@ function RateSheet({ slug, name, date, onClose }: Props & { onClose: () => void 
       const res = await fetch("/api/ratings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ deviceId: device, slug, date, sunVisible, stars, photoPath, colourfulness: photo?.colourfulness ?? null }),
+        body: JSON.stringify({ deviceId: device, slug, date, event, sunVisible, stars, photoPath, colourfulness: photo?.colourfulness ?? null }),
       });
       const json = (await res.json()) as { error?: string };
       if (!res.ok) throw new Error(json.error ?? "Couldn't save your rating");
@@ -131,7 +132,7 @@ function RateSheet({ slug, name, date, onClose }: Props & { onClose: () => void 
         ) : (
           <div className="flex flex-col gap-6">
             <div>
-              <p className="text-xs uppercase tracking-[0.18em] text-mist-400">This morning</p>
+              <p className="text-xs uppercase tracking-[0.18em] text-mist-400">{event === "sunset" ? "This evening" : "This morning"}</p>
               <h2 id="rate-title" className="font-display text-2xl">
                 How was {name}?
               </h2>
@@ -189,7 +190,7 @@ function RateSheet({ slug, name, date, onClose }: Props & { onClose: () => void 
               <label className="flex cursor-pointer items-center gap-3 rounded-2xl border border-dashed border-white/15 p-3 text-sm text-mist-300 hover:bg-white/[0.03]">
                 {photo ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={photo.preview} alt="Your sunrise photo" className="size-14 rounded-xl object-cover" />
+                  <img src={photo.preview} alt={`Your ${event} photo`} className="size-14 rounded-xl object-cover" />
                 ) : (
                   <span className="grid size-14 place-items-center rounded-xl bg-white/5">
                     <Camera size={22} aria-hidden />

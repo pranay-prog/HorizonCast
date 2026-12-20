@@ -2,9 +2,9 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Sunrise Coast",
-    short_name: "Sunrise",
-    description: "Is tomorrow's sunrise worth waking up for? Forecasts for India's east coast.",
+    name: "Golden Coast",
+    short_name: "Golden Coast",
+    description: "Will the sunrise or sunset be worth it? Forecasts for beaches on India's east and west coasts.",
     start_url: "/",
     display: "standalone",
     background_color: "#06070d",

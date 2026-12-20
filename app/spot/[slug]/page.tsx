@@ -12,7 +12,14 @@ import { getSpotForecast, getSpotRatings } from "@/lib/data";
 import { compass } from "@/lib/palette";
 import { REGION_LABEL, SPOTS, SPOTS_BY_SLUG, type Spot } from "@/lib/spots-data";
 import { photoUrl } from "@/lib/supabase";
-import { addDays, dayLabel, istDate, istHour, nextSunriseDate, shortDay } from "@/lib/time";
+import { EVENT_COPY } from "@/lib/copy";
+import { addDays, dayLabel, istDate, istHour, nextEventDate, shortDay } from "@/lib/time";
+
+/** Kanyakumari has a sunrise point and a sunset point: link them to each other. */
+const TWIN: Record<string, { slug: string; text: string }> = {
+  kanyakumari: { slug: "kanyakumari-sunset", text: "Also see the sunset from Kanyakumari" },
+  "kanyakumari-sunset": { slug: "kanyakumari", text: "Also see the sunrise from Kanyakumari" },
+};
 
 export function generateStaticParams() {
   return SPOTS.map((s) => ({ slug: s.slug }));
@@ -22,9 +29,13 @@ export async function generateMetadata({ params }: PageProps<"/spot/[slug]">): P
   const { slug } = await params;
   const spot = SPOTS_BY_SLUG.get(slug);
   if (!spot) return {};
+  const ev = spot.events[0];
   return {
-    title: `${spot.name} sunrise forecast`,
-    description: `Will tomorrow's sunrise at ${spot.name}, ${spot.state} be worth waking up for? Cloud layers, haze and timing.`,
+    title: `${spot.name} ${ev} forecast`,
+    description:
+      ev === "sunset"
+        ? `Will the sunset at ${spot.name}, ${spot.state} be worth heading out for? Cloud layers, haze and timing.`
+        : `Will tomorrow's sunrise at ${spot.name}, ${spot.state} be worth waking up for? Cloud layers, haze and timing.`,
     openGraph: { images: [{ url: `/api/og?spot=${slug}`, width: 1200, height: 630 }] },
   };
 }
@@ -53,14 +64,20 @@ async function SpotBody({ params }: { params: PageProps<"/spot/[slug]">["params"
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-5 px-4 pt-5 sm:px-6 sm:pt-8">
       <header className="flex items-start justify-between gap-3">
         <div className="flex items-start gap-2">
-          <Link href="/" aria-label="Back" className="mt-1 rounded-full p-1.5 text-mist-300 hover:bg-white/5">
+          <Link href={spot.events[0] === "sunset" ? "/?e=sunset" : "/?e=sunrise"} aria-label="Back" className="mt-1 rounded-full p-1.5 text-mist-300 hover:bg-white/5">
             <ChevronLeft size={20} />
           </Link>
           <div>
             <h1 className="font-display text-3xl leading-tight sm:text-4xl">{spot.name}</h1>
             <p className="text-sm text-mist-400">
+              {EVENT_COPY[spot.events[0]].name} ·{" "}
               {REGION_LABEL[spot.region].includes(spot.state) ? REGION_LABEL[spot.region] : `${spot.state} · ${REGION_LABEL[spot.region]}`}
             </p>
+            {TWIN[spot.slug] && (
+              <Link href={`/spot/${TWIN[spot.slug].slug}`} className="mt-1 inline-block text-sm text-ember underline-offset-4 hover:underline">
+                {TWIN[spot.slug].text} →
+              </Link>
+            )}
           </div>
         </div>
         <SaveButton slug={spot.slug} name={spot.name} />
@@ -83,13 +100,14 @@ async function SpotBody({ params }: { params: PageProps<"/spot/[slug]">["params"
 async function Forecast({ spot }: { spot: Spot }) {
   await connection();
   const now = new Date();
-  const days = await getSpotForecast(spot.slug, nextSunriseDate(now));
+  const event = spot.events[0];
+  const days = await getSpotForecast(spot.slug, nextEventDate(now, event), event);
   if (!days.length) {
     return <p className="rounded-3xl border border-white/10 bg-ink-900 p-6 text-mist-300">No forecast for this spot yet. It appears after the next forecast run.</p>;
   }
   const dayNames = days.map((d) => {
-    const l = dayLabel(d.target_date, now);
-    return l === "This morning" ? "Today" : l === "Tomorrow" ? l : shortDay(d.target_date);
+    const l = dayLabel(d.target_date, now, event);
+    return l === "This morning" || l === "This evening" ? "Today" : l === "Tomorrow" ? l : shortDay(d.target_date);
   });
   return <SpotView days={days} dayNames={dayNames} />;
 }
@@ -148,7 +166,9 @@ async function Community({ spot }: { spot: Spot }) {
   await connection();
   const now = new Date();
   const today = istDate(now);
-  const rateDate = istHour(now) >= 5 ? today : addDays(today, -1);
+  const event = spot.events[0];
+  // You can rate once the event has happened: from 5 AM for a sunrise, 6 PM for a sunset.
+  const rateDate = istHour(now) >= (event === "sunset" ? 18 : 5) ? today : addDays(today, -1);
   const ratings = await getSpotRatings(spot.slug);
   const photos = ratings.filter((r) => r.photo_path);
 
@@ -166,7 +186,7 @@ async function Community({ spot }: { spot: Spot }) {
                   <img
                     key={r.photo_path}
                     src={photoUrl(r.photo_path!)}
-                    alt={`Sunrise at ${spot.name} on ${shortDay(r.date)}, rated ${r.stars} of 5`}
+                    alt={`${EVENT_COPY[event].name} at ${spot.name} on ${shortDay(r.date)}, rated ${r.stars} of 5`}
                     className="h-28 w-36 shrink-0 rounded-2xl object-cover"
                     loading="lazy"
                   />
@@ -188,8 +208,8 @@ async function Community({ spot }: { spot: Spot }) {
           </>
         )}
         <div className="flex flex-col gap-2 rounded-2xl bg-white/[0.03] p-4">
-          <p className="text-sm text-mist-300">Were you at {spot.name} this morning?</p>
-          <RateButton slug={spot.slug} name={spot.name} date={rateDate} />
+          <p className="text-sm text-mist-300">{EVENT_COPY[event].rateQuestion.replace("{name}", spot.name)}</p>
+          <RateButton slug={spot.slug} name={spot.name} date={rateDate} event={event} />
         </div>
       </div>
     </Card>

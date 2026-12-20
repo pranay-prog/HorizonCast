@@ -1,9 +1,10 @@
 /**
  * Supabase Edge Function "sunrise-refresh": the scheduled sync job.
  *
- * pg_cron calls it 4×/day (see supabase/migrations/0003_auto_sync.sql). It scores the next three
- * sunrises for every spot with the same code the app uses, stores them, and sends Telegram alerts
- * when it's alert time and a bot token is configured.
+ * pg_cron calls it several times a day (see supabase/migrations/0003_auto_sync.sql and 0004_sunset.sql).
+ * Each call scores one event: the next three sunrises on the east coast, or the next three sunsets on
+ * the west coast, with the same code the app uses. Sunrise runs also send Telegram alerts when it's
+ * alert time and a bot token is configured.
  *
  * Source of truth is this file + lib/. `npm run build:edge` bundles them into
  * supabase/functions/sunrise-refresh/index.ts for deployment.
@@ -12,7 +13,7 @@ import { createClient } from "@supabase/supabase-js";
 import { alertJobStore, alertModeAt, runAlerts } from "../lib/alert-job";
 import { MODELS } from "../lib/openmeteo";
 import { runPipeline } from "../lib/pipeline";
-import type { Spot } from "../lib/spots-data";
+import type { Spot, SunEvent } from "../lib/spots-data";
 import { telegram } from "../lib/telegram";
 
 declare const Deno: {
@@ -44,20 +45,22 @@ function sameSecret(a: string, b: string): boolean {
   return diff === 0;
 }
 
-async function job(trigger: string, cfg: ServerConfig) {
-  const { data: logId } = await db.rpc("sync_begin", { p_trigger: trigger });
+async function job(trigger: string, event: SunEvent, cfg: ServerConfig) {
+  const { data: logId } = await db.rpc("sync_begin", { p_trigger: trigger, p_event: event });
   const started = Date.now();
   try {
     // The spots table is the catalogue: a beach added there is forecast from the next run.
-    const { data, error: spotsError } = await db.from("spots").select("id,slug,name,region,state,lat,lon,facing_az,verified").order("coast_order");
+    const { data, error: spotsError } = await db.from("spots").select("id,slug,name,region,state,lat,lon,facing_az,verified,events")
+      .contains("events", [event])
+      .order("coast_order");
     if (spotsError || !data?.length) throw new Error(`spots: ${spotsError?.message ?? "none"}`);
     const spots: Spot[] = (data as (Omit<Spot, "facingAz"> & { facing_az: number })[]).map(({ facing_az, ...s }) => ({ ...s, facingAz: facing_az }));
-    const rows = await runPipeline(spots, new Date(), 3, (m) => console.log(m));
+    const rows = await runPipeline(spots, new Date(), 3, (m) => console.log(m), event);
     const { data: runId, error } = await db.rpc("ingest_run", { p_key: cfg.server_key, p_models: [...MODELS], p_scores: rows });
     if (error) throw new Error(`ingest_run: ${error.message}`);
-    let detail = `run ${runId}: ${rows.length} spot-days in ${((Date.now() - started) / 1000).toFixed(1)}s`;
+    let detail = `${event} run ${runId}: ${rows.length} spot-days in ${((Date.now() - started) / 1000).toFixed(1)}s`;
 
-    const mode = alertModeAt(new Date());
+    const mode = event === "sunrise" ? alertModeAt(new Date()) : null;
     if (mode && cfg.telegram_bot_token) {
       const res = await runAlerts({
         store: alertJobStore(db as unknown as Parameters<typeof alertJobStore>[0], cfg.server_key!),
@@ -85,16 +88,17 @@ Deno.serve(async (req) => {
   if (error || !config?.cron_key || !config.server_key) return json({ error: "not configured: run supabase/setup-auto-sync.sql" }, 500);
   if (!sameSecret(req.headers.get("x-cron-key") ?? "", config.cron_key)) return json({ error: "forbidden" }, 403);
 
-  const body = (await req.json().catch(() => ({}))) as { trigger?: string };
+  const body = (await req.json().catch(() => ({}))) as { trigger?: string; event?: string };
   const trigger = (body.trigger ?? "manual").slice(0, 40);
+  const event: SunEvent = body.event === "sunset" ? "sunset" : "sunrise";
 
-  const { data: status } = await db.rpc("sync_status");
+  const { data: status } = await db.rpc("sync_status", { p_event: event });
   const last = (status as { last_success: string | null } | null)?.last_success;
   const age = last ? Date.now() - Date.parse(last) : Infinity;
   if (age < FRESH_MS) return json({ skipped: "a run just finished" });
   if (trigger === "retry" && age < RETRY_WINDOW_MS) return json({ skipped: "recent run succeeded" });
 
   // Answer pg_cron straight away; the work continues in the background.
-  EdgeRuntime.waitUntil(job(trigger, config));
-  return json({ started: trigger }, 202);
+  EdgeRuntime.waitUntil(job(trigger, event, config));
+  return json({ started: trigger, event }, 202);
 });

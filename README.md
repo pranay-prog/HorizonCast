@@ -1,8 +1,15 @@
-# Sunrise Coast
+# Golden Coast
 
-**Tonight, find out where on India's east coast tomorrow's sunrise is worth waking up for.**
+**Find out where on India's coast the next sunrise or sunset is worth going out for.**
 
-48 hand-picked beaches from Bakkhali and Digha down to Kanyakumari, each scored every morning for
+- **East coast sunrises:** 48 hand-picked beaches from Bakkhali and Digha down to Kanyakumari.
+- **West coast sunsets:** 38 beaches from Mumbai (Juhu, Girgaon Chowpatty) through the Konkan, Goa,
+  Karnataka and Kerala to Kanyakumari's Sunset Point.
+
+Switch between them with the **Sunrise · East / Sunset · West** control on Home, Map and Near me (or `?e=sunset`).
+The app opens on whichever comes next: the sunset from 7:30 AM to 7 PM IST, otherwise the sunrise.
+
+Each beach is scored for
 *will I see the sun?* (P(sun visible)) and *will it be colourful?* (0–100 colour score, labelled
 Poor / Fair / Good / Great / Epic), with a confidence level, a peak-colour window and the reasons why.
 
@@ -119,6 +126,19 @@ Job: `lib/alert-job.ts`, run by the scheduled refresh straight after the 8:30 PM
 To try the bot before deploying, run `npm run telegram:poll` (long polling, no webhook needed) next to
 `npm run dev`. Run `telegram:setup` again afterwards, because polling removes the webhook.
 
+## Sunsets (west coast)
+
+A sunset is the same physics as a sunrise, run backwards over the Arabian Sea:
+
+- The 0–400 km ray points toward the **sunset** azimuth (about 245° in December, 295° in June).
+- Clouds are read at the sunset time. Civil dusk replaces civil dawn, and the evening golden hour comes before the event.
+- The **peak-colour window is mirrored**. At sunrise the canvas lights up before the sun appears; at sunset the
+  afterglow peaks just *after* the sun goes down (about −4 to +22 min with a lit cloud canvas).
+- "Why this score" wording, the twilight timeline, the cross-section and the compass all switch to sunset terms.
+- Every score row has an `event` (`sunrise` | `sunset`), and each beach lists the events it's forecast for (`spots.events`).
+  Kanyakumari has two spots: the Sunrise Point (facing south-east) and the Sunset Point (facing south-west), linked to each other.
+- Telegram alerts cover east coast sunrises only for now.
+
 ## Automatic sync
 
 The 3-day forecast rolls forward and refreshes on its own, entirely inside Supabase. No laptop, server
@@ -131,14 +151,26 @@ or GitHub needed.
 | 8:30 PM | Evening update; "tomorrow looks good" alerts |
 | 11:00 PM | Retry, only if the last successful run is over 4 hours old |
 
+Sunsets (west coast) run on their own schedule:
+
+| IST | What happens |
+| --- | --- |
+| 8:00 AM | Morning update for today's sunset |
+| 3:00 PM | Afternoon update, close to the event |
+| 4:30 PM | Retry, only if nothing succeeded in 4 hours |
+| 8:35 PM | Evening update: tomorrow's sunset plan |
+
 - `pg_cron` calls `private.trigger_refresh()`, which uses `pg_net` to POST to the edge function
   `sunrise-refresh` with a secret header (`x-cron-key`, kept in Vault). Calls without it get 403.
-- The function reads the beaches from the `spots` table, fetches Open-Meteo, scores 48 × 3 days
-  (about 3 seconds), writes a new run through `ingest_run`, then sends alerts if a bot token is set.
+- Each call scores one event: `{"event": "sunrise"}` (48 east coast beaches) or `{"event": "sunset"}`
+  (38 west coast beaches) × 3 days, in about 3 seconds. It reads the beaches from the `spots` table,
+  fetches Open-Meteo, writes a new run through `ingest_run`, then (sunrise runs only) sends alerts if a bot token is set.
 - Each run is logged in `private.sync_log`. `public.sync_status()` returns the last run, last success and
   whether it failed. The home page shows "Updated … · next …" and turns amber if an update is late.
 - Pages cache scores for 5–10 minutes, so new data shows up shortly after each run.
-- Four runs a day use about 4,400 of Open-Meteo's 10,000 free daily calls.
+- About seven runs a day use roughly 7,500 of Open-Meteo's 10,000 free daily calls.
+- Refresh by hand: `select private.trigger_refresh('manual', 'sunset');` (or `'sunrise'`), or locally
+  `npm run refresh -- --event sunset`.
 
 **Set it up on a new Supabase project**
 1. Apply `supabase/migrations/0003_auto_sync.sql`.
@@ -156,7 +188,7 @@ To refresh by hand from your computer instead, run `npm run refresh` (needs `ING
 
 ## Database (Supabase)
 
-`supabase/migrations/` creates everything (`0001_init.sql`, `0002_alerts.sql`, `0003_auto_sync.sql`); `supabase/seed.sql` loads the spots.
+`supabase/migrations/` creates everything (`0001_init.sql`, `0002_alerts.sql`, `0003_auto_sync.sql`, `0004_sunset.sql`); `supabase/seed.sql` loads the spots.
 
 - `spots`, `forecast_runs`, `scores` (+ view `latest_scores`): public read via RLS.
 - `ratings`: no direct access. `submit_rating` (validates spot, date window, stars, photo path) and

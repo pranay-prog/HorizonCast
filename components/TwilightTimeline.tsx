@@ -10,40 +10,77 @@ interface Props {
   peakStart: string;
   peakEnd: string;
   colour: number;
+  /** For a sunset, `civilDawn` is civil dusk and `sunrise` is the sunset time. */
+  event?: "sunrise" | "sunset";
 }
 
 const MIN = 60_000;
 
 /**
- * Scrubber from civil twilight to the end of golden hour. The track is the
+ * Sunrise: scrubber from civil twilight to the end of golden hour.
+ * Sunset: from golden hour to civil dusk (the same sky, run backwards). The track is the
  * sky's colour over time; the peak-colour window glows. Light haptic tick when
  * you cross a key moment.
  */
-export function TwilightTimeline({ civilDawn, sunrise, peakStart, peakEnd, colour }: Props) {
-  const t0 = new Date(civilDawn).getTime() - 10 * MIN;
+export function TwilightTimeline({ civilDawn, sunrise, peakStart, peakEnd, colour, event = "sunrise" }: Props) {
+  const sunset = event === "sunset";
+  const tTwilight = new Date(civilDawn).getTime();
   const tSun = new Date(sunrise).getTime();
-  const t1 = tSun + 35 * MIN;
+  const t0 = sunset ? tSun - 35 * MIN : tTwilight - 10 * MIN;
+  const t1 = sunset ? tTwilight + 10 * MIN : tSun + 35 * MIN;
   const span = t1 - t0;
   const pos = (t: number) => ((t - t0) / span) * 100;
 
   const marks = useMemo(
-    () => [
-      { t: new Date(civilDawn).getTime(), label: "Civil twilight", short: "Twilight" },
-      { t: new Date(peakStart).getTime(), label: "Peak colour starts", short: "Peak" },
-      { t: tSun, label: "Sunrise", short: "Sunrise" },
-      { t: tSun + 25 * MIN, label: "Golden hour", short: "Golden" },
-    ],
-    [civilDawn, peakStart, tSun],
+    () =>
+      sunset
+        ? [
+            { t: tSun - 25 * MIN, label: "Golden hour", short: "Golden" },
+            { t: new Date(peakStart).getTime(), label: "Peak colour starts", short: "Peak" },
+            { t: tSun, label: "Sunset", short: "Sunset" },
+            { t: tTwilight, label: "Civil dusk", short: "Dusk" },
+          ]
+        : [
+            { t: tTwilight, label: "Civil twilight", short: "Twilight" },
+            { t: new Date(peakStart).getTime(), label: "Peak colour starts", short: "Peak" },
+            { t: tSun, label: "Sunrise", short: "Sunrise" },
+            { t: tSun + 25 * MIN, label: "Golden hour", short: "Golden" },
+          ],
+    [sunset, tTwilight, peakStart, tSun],
   );
 
   const [value, setValue] = useState(() => Math.round((new Date(peakStart).getTime() - t0) / MIN));
   const lastZone = useRef<number>(-1);
   const t = t0 + value * MIN;
   const inPeak = t >= new Date(peakStart).getTime() && t <= new Date(peakEnd).getTime();
-  const phase = t < marks[0].t ? "Night" : t < tSun ? (inPeak ? "Peak colour" : "Twilight") : inPeak ? "Peak colour" : t < tSun + 25 * MIN ? "Sun up · golden light" : "Daylight";
+  const phase = sunset
+    ? t < tSun - 25 * MIN
+      ? "Daylight"
+      : t < tSun
+        ? inPeak
+          ? "Peak colour"
+          : "Golden light"
+        : inPeak
+          ? "Peak colour · afterglow"
+          : t < tTwilight
+            ? "Twilight"
+            : "Night"
+    : t < marks[0].t
+      ? "Night"
+      : t < tSun
+        ? inPeak
+          ? "Peak colour"
+          : "Twilight"
+        : inPeak
+          ? "Peak colour"
+          : t < tSun + 25 * MIN
+            ? "Sun up · golden light"
+            : "Daylight";
 
   const stops = skyStops(colour);
-  const track = `linear-gradient(90deg, #070a18 0%, #151a38 ${pos(marks[0].t)}%, ${stops[1]} ${pos(new Date(peakStart).getTime())}%, ${stops[2]} ${pos(tSun) - 4}%, ${stops[3]} ${pos(tSun)}%, #f6c27a ${pos(tSun + 15 * MIN)}%, #9cc3e6 100%)`;
+  const track = sunset
+    ? `linear-gradient(90deg, #9cc3e6 0%, #f6c27a ${pos(tSun - 15 * MIN)}%, ${stops[3]} ${pos(tSun)}%, ${stops[2]} ${pos(tSun) + 4}%, ${stops[1]} ${pos(new Date(peakEnd).getTime())}%, #151a38 ${pos(tTwilight)}%, #070a18 100%)`
+    : `linear-gradient(90deg, #070a18 0%, #151a38 ${pos(marks[0].t)}%, ${stops[1]} ${pos(new Date(peakStart).getTime())}%, ${stops[2]} ${pos(tSun) - 4}%, ${stops[3]} ${pos(tSun)}%, #f6c27a ${pos(tSun + 15 * MIN)}%, #9cc3e6 100%)`;
 
   function onChange(v: number) {
     setValue(v);

@@ -15,11 +15,11 @@ const SITE_URL =
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: { default: "Sunrise Coast · Is tomorrow's sunrise worth waking up for?", template: "%s · Sunrise Coast" },
+  title: { default: "Golden Coast · Sunrise and sunset forecasts for India's beaches", template: "%s · Golden Coast" },
   description:
-    "Sunrise forecasts for 48 beaches on India's east coast, from Digha to Kanyakumari. Cloud layers, haze and model agreement turned into one score.",
-  applicationName: "Sunrise Coast",
-  appleWebApp: { capable: true, title: "Sunrise", statusBarStyle: "black-translucent" },
+    "Sunrise forecasts for 48 east coast beaches (Digha to Kanyakumari) and sunset forecasts for 38 west coast beaches (Mumbai to Kanyakumari). Cloud layers, haze and model agreement turned into one score.",
+  applicationName: "Golden Coast",
+  appleWebApp: { capable: true, title: "Golden Coast", statusBarStyle: "black-translucent" },
 };
 
 export const viewport: Viewport = {

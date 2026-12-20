@@ -11,9 +11,10 @@ interface Body {
   stars: number;
   photoPath?: string | null;
   colourfulness?: number | null;
+  event?: "sunrise" | "sunset";
 }
 
-/** POST /api/ratings — store "sun visible?" + 1–5 colour stars (+ optional photo path). */
+/** POST /api/ratings — store a sunrise or sunset rating: "sun visible?" + 1–5 colour stars (+ optional photo path). */
 export async function POST(request: Request) {
   let body: Body;
   try {
@@ -36,6 +37,7 @@ export async function POST(request: Request) {
     p_stars: stars,
     p_photo_path: body.photoPath ?? null,
     p_colourfulness: colourfulness,
+    p_event: body.event === "sunset" ? "sunset" : "sunrise",
   });
   if (error) return Response.json({ error: error.message }, { status: 400 });
   revalidateTag("ratings", "max");

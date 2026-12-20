@@ -8,7 +8,8 @@ import { formatTime } from "@/lib/time";
 import type { NearResult } from "@/lib/types";
 import { ConfidenceBadge, LabelPill, ScoreNumber, SkySwatch } from "./Score";
 
-const CITIES = [
+const CITIES_BY_EVENT = {
+  sunrise: [
   { name: "Kolkata", lat: 22.57, lon: 88.36 },
   { name: "Bhubaneswar", lat: 20.3, lon: 85.82 },
   { name: "Visakhapatnam", lat: 17.69, lon: 83.22 },
@@ -16,7 +17,18 @@ const CITIES = [
   { name: "Chennai", lat: 13.08, lon: 80.27 },
   { name: "Puducherry", lat: 11.94, lon: 79.81 },
   { name: "Madurai", lat: 9.93, lon: 78.12 },
-];
+  ],
+  sunset: [
+    { name: "Mumbai", lat: 19.08, lon: 72.88 },
+    { name: "Pune", lat: 18.52, lon: 73.86 },
+    { name: "Goa (Panaji)", lat: 15.5, lon: 73.83 },
+    { name: "Mangaluru", lat: 12.91, lon: 74.86 },
+    { name: "Bengaluru", lat: 12.97, lon: 77.59 },
+    { name: "Kozhikode", lat: 11.26, lon: 75.78 },
+    { name: "Kochi", lat: 9.93, lon: 76.27 },
+    { name: "Thiruvananthapuram", lat: 8.52, lon: 76.94 },
+  ],
+} as const;
 const RADII = [50, 100, 200, 400];
 
 /** Road distance ≈ 1.3 × straight line, ~45 km/h average on coastal roads. */
@@ -30,13 +42,14 @@ function fmtDuration(min: number) {
 
 type Origin = { name: string; lat: number; lon: number };
 
-export function NearMe({ dates, dayNames }: { dates: string[]; dayNames: string[] }) {
-  const [origin, setOrigin] = useState<Origin>(CITIES[4]);
+export function NearMe({ dates, dayNames, event = "sunrise" }: { dates: string[]; dayNames: string[]; event?: "sunrise" | "sunset" }) {
+  const CITIES: readonly Origin[] = CITIES_BY_EVENT[event];
+  const [origin, setOrigin] = useState<Origin>(event === "sunset" ? CITIES[2] : CITIES[4]);
   const [radius, setRadius] = useState(100);
   const [day, setDay] = useState(0);
   const [status, setStatus] = useState<string | null>(null);
 
-  const query = new URLSearchParams({ lat: String(origin.lat), lon: String(origin.lon), radius_km: String(radius), date: dates[day] }).toString();
+  const query = new URLSearchParams({ lat: String(origin.lat), lon: String(origin.lon), radius_km: String(radius), date: dates[day], event }).toString();
   const [loaded, setLoaded] = useState<{ query: string; results: NearResult[] } | null>(null);
   // Results for an older query count as "still loading".
   const results = loaded?.query === query ? loaded.results : null;
@@ -116,7 +129,7 @@ export function NearMe({ dates, dayNames }: { dates: string[]; dayNames: string[
               </button>
             ))}
           </div>
-          <div role="radiogroup" aria-label="Morning" className="flex gap-1 rounded-full bg-white/5 p-1">
+          <div role="radiogroup" aria-label={event === "sunset" ? "Evening" : "Morning"} className="flex gap-1 rounded-full bg-white/5 p-1">
             {dayNames.map((n, i) => (
               <button
                 key={n}

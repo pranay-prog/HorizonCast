@@ -14,6 +14,7 @@ export default function AlertsPage() {
         <p className="mt-2 text-mist-300">
           A Telegram message around 9 PM when one of your beaches is worth the alarm, and silence on dull days. No account, no email.
         </p>
+        <p className="mt-2 text-sm text-mist-400">Alerts cover east coast sunrises. Sunset alerts for the west coast are coming later.</p>
       </header>
       <Suspense fallback={<SkySkeleton className="h-96 !rounded-[1.75rem]" />}>
         <AlertSetup botName={bot} />

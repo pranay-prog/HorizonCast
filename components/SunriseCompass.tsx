@@ -87,7 +87,7 @@ function Dial({ sunriseAz, facingAz, path, heading, className = "" }: { sunriseA
             </text>
           );
         })}
-        {/* sun path for the first hour */}
+        {/* sun path: first hour after sunrise, or last hour before sunset */}
         <path d={pathD} fill="none" stroke="#ffd27a" strokeWidth="1.5" strokeDasharray="1 3" strokeLinecap="round" opacity="0.8" />
         {path.slice(1).map((p) => {
           const q = polar(p.az, altR(p.alt));
@@ -106,20 +106,30 @@ function Dial({ sunriseAz, facingAz, path, heading, className = "" }: { sunriseA
 
 /* ───────────── card on the spot page ───────────── */
 
-export function WhereToLook({ d }: { d: SpotScore }) {
+export function WhereToLook({ d, event = d.event ?? "sunrise" }: { d: SpotScore; event?: "sunrise" | "sunset" }) {
   const [open, setOpen] = useState(false);
-  const path = useMemo(() => sunPath(d.sunrise, d.lat, d.lon), [d.sunrise, d.lat, d.lon]);
+  const sunset = event === "sunset";
+  // Sunrise: the first hour after it comes up. Sunset: the last hour before it goes down.
+  const path = useMemo(() => sunPath(d.sunrise, d.lat, d.lon, sunset ? [0, -15, -30, -45, -60] : undefined), [d.sunrise, d.lat, d.lon, sunset]);
   const hour = path[path.length - 1];
   return (
     <div className="flex flex-col items-center gap-5 sm:flex-row sm:items-center">
       <Dial sunriseAz={d.sunrise_az} facingAz={d.facing_az} path={path} className="on-sky size-44 shrink-0 drop-shadow-[0_10px_30px_#0006]" />
       <div className="flex min-w-0 flex-col gap-3">
         <p className="text-lg leading-snug">
-          The sun comes up at <b className="font-semibold text-ember">{bearingText(d.sunrise_az)}</b>, {seaGuidance(d.sunrise_az, d.facing_az)}.
+          The sun {sunset ? "goes down" : "comes up"} at <b className="font-semibold text-ember">{bearingText(d.sunrise_az)}</b>, {seaGuidance(d.sunrise_az, d.facing_az)}.
         </p>
         <p className="text-sm text-mist-300">
-          Stand at the water&apos;s edge facing the sea and look {seaGuidance(d.sunrise_az, d.facing_az) === "straight out to sea" ? "straight ahead" : "that way"}. An hour later it&apos;s {Math.round(hour.alt)}° up and has
-          moved {Math.round(Math.abs(turn(hour.az, d.sunrise_az)))}° to the {turn(hour.az, d.sunrise_az) > 0 ? "right" : "left"}.
+          Stand at the water&apos;s edge facing the sea and look {seaGuidance(d.sunrise_az, d.facing_az) === "straight out to sea" ? "straight ahead" : "that way"}.{" "}
+          {sunset ? (
+            <>
+              An hour before sunset it&apos;s {Math.round(hour.alt)}° up, {Math.round(Math.abs(turn(hour.az, d.sunrise_az)))}° to the {turn(hour.az, d.sunrise_az) > 0 ? "right" : "left"} of where it sets.
+            </>
+          ) : (
+            <>
+              An hour later it&apos;s {Math.round(hour.alt)}° up and has moved {Math.round(Math.abs(turn(hour.az, d.sunrise_az)))}° to the {turn(hour.az, d.sunrise_az) > 0 ? "right" : "left"}.
+            </>
+          )}
         </p>
         <button
           type="button"
@@ -143,6 +153,7 @@ interface IOSOrientationEvent extends DeviceOrientationEvent {
 }
 
 function LiveCompass({ d, path, onClose }: { d: SpotScore; path: PathPoint[]; onClose: () => void }) {
+  const evName = d.event === "sunset" ? "Sunset" : "Sunrise";
   const [status, setStatus] = useState<Status>("idle");
   const [heading, setHeading] = useState<number | null>(null);
   const [pitch, setPitch] = useState(0);
@@ -207,7 +218,7 @@ function LiveCompass({ d, path, onClose }: { d: SpotScore; path: PathPoint[]; on
     };
   }, [status, onReading]);
 
-  // Haptic tick when you line up with the sunrise.
+  // Haptic tick when you line up with the sunrise/sunset point.
   const t = heading == null ? null : turn(d.sunrise_az, heading);
   const aligned = t != null && Math.abs(t) <= ALIGNED;
   useEffect(() => {
@@ -264,7 +275,7 @@ function LiveCompass({ d, path, onClose }: { d: SpotScore; path: PathPoint[]; on
     <motion.div
       role="dialog"
       aria-modal="true"
-      aria-label={`Sunrise compass for ${d.name}`}
+      aria-label={`${evName} compass for ${d.name}`}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
@@ -288,12 +299,12 @@ function LiveCompass({ d, path, onClose }: { d: SpotScore; path: PathPoint[]; on
               {p.min === 0 ? (
                 <div className="flex flex-col items-center gap-1">
                   <div className="size-14 rounded-full border-2 border-sun shadow-[0_0_40px_10px_#ffd27a88]" style={{ background: "radial-gradient(circle,#fff6dc 0%,#ffd27a66 45%,transparent 70%)" }} />
-                  <span className="rounded-full bg-black/50 px-2 py-0.5 text-xs font-medium text-white">Sunrise {formatTime(sunrise)}</span>
+                  <span className="rounded-full bg-black/50 px-2 py-0.5 text-xs font-medium text-white">{evName} {formatTime(sunrise)}</span>
                 </div>
               ) : (
                 <div className="flex flex-col items-center">
                   <div className="size-3 rounded-full bg-sun/80 shadow-[0_0_12px_#ffd27a]" />
-                  <span className="mt-0.5 text-[10px] text-white/80">+{p.min}</span>
+                  <span className="mt-0.5 text-[10px] text-white/80">{p.min > 0 ? `+${p.min}` : p.min}</span>
                 </div>
               )}
             </div>
@@ -306,7 +317,7 @@ function LiveCompass({ d, path, onClose }: { d: SpotScore; path: PathPoint[]; on
         <div className="min-w-0">
           <p className="truncate font-display text-xl text-white">{d.name}</p>
           <p className="text-sm text-white/75">
-            Sunrise {formatTime(sunrise)}
+            {evName} {formatTime(sunrise)}
             {now && <> · {countdown(sunrise, now)}</>}
           </p>
         </div>
@@ -326,7 +337,7 @@ function LiveCompass({ d, path, onClose }: { d: SpotScore; path: PathPoint[]; on
           {status === "live" && t != null ? (
             aligned ? (
               <p className="inline-flex items-center gap-2 font-display text-2xl text-sun">
-                <CircleCheck size={24} aria-hidden /> You&apos;re facing the sunrise
+                <CircleCheck size={24} aria-hidden /> You&apos;re facing the {evName.toLowerCase()}
               </p>
             ) : (
               <p className="inline-flex items-center gap-2 font-display text-2xl text-white">
@@ -336,12 +347,12 @@ function LiveCompass({ d, path, onClose }: { d: SpotScore; path: PathPoint[]; on
               </p>
             )
           ) : status === "unsupported" ? (
-            <p className="max-w-sm text-sm text-white/80">No compass on this device. Open this page on your phone, or use the dial: the sun rises {seaGuidance(d.sunrise_az, d.facing_az)}.</p>
+            <p className="max-w-sm text-sm text-white/80">No compass on this device. Open this page on your phone, or use the dial: the sun {d.event === "sunset" ? "sets" : "rises"} {seaGuidance(d.sunrise_az, d.facing_az)}.</p>
           ) : status === "denied" ? (
             <p className="max-w-sm text-sm text-white/80">Motion access was blocked. Allow it in your browser settings for this site, then try again.</p>
           ) : (
             <p className="max-w-sm text-sm text-white/80">
-              Sunrise is at <b className="text-white">{bearingText(d.sunrise_az)}</b>, {seaGuidance(d.sunrise_az, d.facing_az)}.
+              {evName} is at <b className="text-white">{bearingText(d.sunrise_az)}</b>, {seaGuidance(d.sunrise_az, d.facing_az)}.
             </p>
           )}
           {status === "live" && heading != null && (

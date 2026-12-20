@@ -42,14 +42,33 @@ export function nextSunriseDate(now: Date): string {
   return istHour(now) < 7.5 ? today : addDays(today, 1);
 }
 
+/**
+ * The next sunset worth planning for: today's until 7 PM IST (it can still be
+ * caught), then tomorrow's.
+ */
+export function nextSunsetDate(now: Date): string {
+  const today = istDate(now);
+  return istHour(now) < 19 ? today : addDays(today, 1);
+}
+
+export function nextEventDate(now: Date, event: "sunrise" | "sunset"): string {
+  return event === "sunset" ? nextSunsetDate(now) : nextSunriseDate(now);
+}
+
+/** Which event comes next: sunset from 7:30 AM to 7 PM IST, sunrise otherwise. */
+export function nextEvent(now: Date): "sunrise" | "sunset" {
+  const h = istHour(now);
+  return h >= 7.5 && h < 19 ? "sunset" : "sunrise";
+}
+
 /** "6:05 am" in IST. */
 export function formatTime(t: string | Date): string {
   return timeFmt.format(typeof t === "string" ? new Date(t) : t).replace(/\s?(am|pm)$/i, (m) => m.toUpperCase());
 }
 
-export function dayLabel(date: string, now: Date): string {
+export function dayLabel(date: string, now: Date, event: "sunrise" | "sunset" = "sunrise"): string {
   const today = istDate(now);
-  if (date === today) return "This morning";
+  if (date === today) return event === "sunset" ? "This evening" : "This morning";
   if (date === addDays(today, 1)) return "Tomorrow";
   return weekdayFmt.format(new Date(`${date}T00:00:00Z`));
 }

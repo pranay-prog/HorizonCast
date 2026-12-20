@@ -8,7 +8,9 @@ import { skyGradient, skyStops } from "@/lib/palette";
  * brightness follows P(sun visible), a horizon cloud bank when it's likely to
  * be blocked, and the sea below with a reflection.
  */
-export function SkyScene({ score, pSun, sceneKey }: { score: number; pSun: number; sceneKey: string }) {
+export function SkyScene({ score, pSun, sceneKey, event = "sunrise" }: { score: number; pSun: number; sceneKey: string; event?: "sunrise" | "sunset" }) {
+  // Sunsets read warmer and deeper than sunrises: shift the same palette toward amber/crimson.
+  const tone = event === "sunset" ? "hue-rotate(-14deg) saturate(1.2) brightness(0.96)" : undefined;
   const reduce = useReducedMotion();
   const stops = skyStops(score);
   const block = Math.max(0, 1 - pSun);
@@ -18,7 +20,7 @@ export function SkyScene({ score, pSun, sceneKey }: { score: number; pSun: numbe
         <motion.div
           key={sceneKey}
           className="absolute inset-0"
-          style={{ background: skyGradient(score) }}
+          style={{ background: skyGradient(score), filter: tone }}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}

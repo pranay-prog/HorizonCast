@@ -7,7 +7,7 @@ import { compass } from "@/lib/palette";
 import type { LayerSample } from "@/lib/scoring/types";
 
 /**
- * Side view along the sunrise direction: you on the beach (left), the sea out
+ * Side view toward the rising (or setting) sun: you on the beach (left), the sea out
  * to 400 km (right) and the sun just below the horizon. Cloud layers are drawn
  * at their forecast amounts. The gold line is the path sunlight takes to your
  * eye (it climbs because the Earth curves away); the pink line is the light
@@ -66,7 +66,17 @@ function curve(points: [number, number][]): string {
   return points.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
 }
 
-export function SkyCrossSection({ ray, sunriseAz, colour }: { ray: LayerSample[]; sunriseAz: number; colour: number }) {
+export function SkyCrossSection({
+  ray,
+  sunriseAz,
+  colour,
+  event = "sunrise",
+}: {
+  ray: LayerSample[];
+  sunriseAz: number;
+  colour: number;
+  event?: "sunrise" | "sunset";
+}) {
   const id = useId().replace(/:/g, "");
   const reduce = useReducedMotion();
 
@@ -96,9 +106,9 @@ export function SkyCrossSection({ ray, sunriseAz, colour }: { ray: LayerSample[]
   return (
     <figure className="flex flex-col gap-3">
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-labelledby={`${id}-t ${id}-d`} className="on-sky w-full overflow-visible">
-        <title id={`${id}-t`}>Sky cross-section toward the sunrise</title>
+        <title id={`${id}-t`}>{`Sky cross-section toward the ${event}`}</title>
         <desc id={`${id}-d`}>
-          {`Cloud along the sunrise direction (${Math.round(sunriseAz)}°). ` +
+          {`Cloud along the ${event} direction (${Math.round(sunriseAz)}°). ` +
             ray.map((r) => `${r.km} km: low ${r.low}%, mid ${r.mid}%, high ${r.high}%`).join("; ")}
         </desc>
         <defs>

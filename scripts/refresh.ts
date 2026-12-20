@@ -1,11 +1,11 @@
 /**
- * Refresh job: score the next 3 sunrises for every spot and store them.
+ * Manual refresh: score the next 3 sunrises (east coast) or sunsets (west coast) and store them.
+ * The scheduled refresh runs inside Supabase (edge function sunrise-refresh); this is the by-hand version.
  *
- *   npm run refresh            # writes to Supabase
- *   npm run refresh -- --dry   # prints a summary, writes nothing
+ *   npm run refresh                     # sunrises, writes to Supabase
+ *   npm run refresh -- --event sunset   # sunsets
+ *   npm run refresh -- --dry            # prints a summary, writes nothing
  *
- * Runs from GitHub Actions twice a day (see .github/workflows/refresh.yml),
- * so there is no serverless timeout and no secret HTTP endpoint to protect.
  * Needs NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY and INGEST_KEY.
  */
 import { createClient } from "@supabase/supabase-js";
@@ -15,8 +15,10 @@ import { SPOTS } from "../lib/spots-data";
 
 async function main() {
   const dry = process.argv.includes("--dry");
+  const event = process.argv[process.argv.indexOf("--event") + 1] === "sunset" && process.argv.includes("--event") ? "sunset" : "sunrise";
   const started = Date.now();
-  const rows = await runPipeline(SPOTS, new Date(), 3, (m) => console.log(m));
+  const rows = await runPipeline(SPOTS, new Date(), 3, (m) => console.log(m), event);
+  console.log(`${event}s:`);
   console.log(`scored ${rows.length} spot-days in ${((Date.now() - started) / 1000).toFixed(1)}s`);
 
   const top = rows
@@ -25,7 +27,7 @@ async function main() {
     .slice(0, 8);
   for (const r of top) {
     const slug = SPOTS.find((s) => s.id === r.spot_id)?.slug;
-    console.log(`  ${r.target_date} ${slug?.padEnd(16)} colour ${String(r.colour).padStart(3)}  p_sun ${r.p_sun.toFixed(2)}  conf ${r.confidence.toFixed(2)}  ${r.label}`);
+    console.log(`  ${r.target_date} ${slug?.padEnd(16)} colour ${String(r.colour).padStart(3)}  p_sun ${r.p_sun.toFixed(2)}  conf ${r.confidence.toFixed(2)}  ${r.label}  peak ${r.peak_start.slice(11, 16)}–${r.peak_end.slice(11, 16)} UTC, ${r.event} ${r.sunrise.slice(11, 16)} UTC az ${r.sunrise_az}`);
   }
   if (dry) return;
 

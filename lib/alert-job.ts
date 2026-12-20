@@ -28,7 +28,9 @@ interface MinimalClient {
   rpc(fn: string, args: Record<string, unknown>): PromiseLike<{ data: unknown; error: { message: string } | null }>;
   from(table: string): {
     select(cols: string): {
-      eq(col: string, v: string): { order(col: string, o: { ascending: boolean }): PromiseLike<{ data: unknown; error: { message: string } | null }> };
+      eq(col: string, v: string): {
+        eq(col: string, v: string): { order(col: string, o: { ascending: boolean }): PromiseLike<{ data: unknown; error: { message: string } | null }> };
+      };
     };
   };
 }
@@ -45,7 +47,7 @@ export function alertJobStore(client: MinimalClient, key: string): AlertJobStore
     record: (chatId, date, kind, payload, sent) => rpc("alert_record", { p_chat_id: chatId, p_date: date, p_kind: kind, p_payload: payload, p_sent: sent }),
     unsubscribe: (chatId) => rpc("alert_unsubscribe", { p_chat_id: chatId }),
     async scores(date) {
-      const { data, error } = await client.from("latest_scores").select("slug,name,colour,label,p_sun,sunrise,peak_start").eq("target_date", date).order("colour", { ascending: false });
+      const { data, error } = await client.from("latest_scores").select("slug,name,colour,label,p_sun,sunrise,peak_start").eq("target_date", date).eq("event", "sunrise").order("colour", { ascending: false });
       if (error) throw new Error(error.message);
       return (data ?? []) as AlertScore[];
     },

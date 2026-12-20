@@ -5,7 +5,7 @@ import { motion } from "motion/react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { arriveBy, verdict } from "@/lib/copy";
-import { REGION_LABEL } from "@/lib/spots-data";
+import { REGION_LABEL, type SunEvent } from "@/lib/spots-data";
 import { formatTime } from "@/lib/time";
 import type { SpotScore } from "@/lib/types";
 import { useSavedSpots } from "./SaveButton";
@@ -13,14 +13,16 @@ import { ConfidenceBadge, LabelPill, ScoreNumber } from "./Score";
 import { ShareButton } from "./ShareButton";
 import { SkyScene } from "./SkyScene";
 
-export function HomeHero({ spots, dayText }: { spots: SpotScore[]; dayText: string }) {
+export function HomeHero({ spots, dayText, event = "sunrise" }: { spots: SpotScore[]; dayText: string; event?: SunEvent }) {
   const saved = useSavedSpots();
   const best = useMemo(() => spots.reduce((a, b) => (b.colour > a.colour ? b : a)), [spots]);
   const [picked, setPicked] = useState<string | null>(null);
 
   const savedSpot = saved.map((slug) => spots.find((s) => s.slug === slug)).find(Boolean);
-  const s = spots.find((x) => x.slug === picked) ?? savedSpot ?? best;
-  const source = picked ? "Chosen spot" : savedSpot ? "Your saved spot" : "Best on the coast";
+  // A pick from the other coast doesn't apply here.
+  const chosen = spots.find((x) => x.slug === picked);
+  const s = chosen ?? savedSpot ?? best;
+  const source = chosen ? "Chosen spot" : savedSpot ? "Your saved spot" : "Best on the coast";
 
   const byRegion = useMemo(() => {
     const groups = new Map<string, SpotScore[]>();
@@ -30,7 +32,7 @@ export function HomeHero({ spots, dayText }: { spots: SpotScore[]; dayText: stri
 
   return (
     <section aria-labelledby="hero-title" className="on-sky relative isolate overflow-hidden rounded-[2rem] border border-white/10 shadow-[0_30px_80px_-30px_#ee4f8a55]">
-      <SkyScene score={s.colour} pSun={s.p_sun} sceneKey={s.slug} />
+      <SkyScene score={s.colour} pSun={s.p_sun} sceneKey={s.slug} event={event} />
 
       <div className="relative flex min-h-[27rem] flex-col justify-between gap-8 p-5 sm:min-h-[30rem] sm:p-8">
         <div className="flex items-start justify-between gap-3">
@@ -64,7 +66,7 @@ export function HomeHero({ spots, dayText }: { spots: SpotScore[]; dayText: stri
               {source} · {s.state}
             </p>
           </div>
-          <ShareButton slug={s.slug} name={s.name} score={s.colour} label={s.label} time={formatTime(s.sunrise)} />
+          <ShareButton slug={s.slug} name={s.name} score={s.colour} label={s.label} time={formatTime(s.sunrise)} event={event} />
         </div>
 
         <motion.div key={s.slug} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }} className="flex flex-col items-start gap-3">
@@ -75,7 +77,7 @@ export function HomeHero({ spots, dayText }: { spots: SpotScore[]; dayText: stri
               <span className="text-sm text-snow/80">colour score</span>
             </div>
           </div>
-          <p className="max-w-md text-balance text-lg leading-snug text-snow/90">{verdict(s.label, s.p_sun)}</p>
+          <p className="max-w-md text-balance text-lg leading-snug text-snow/90">{verdict(s.label, s.p_sun, event)}</p>
         </motion.div>
 
         <div className="flex flex-col gap-4">

@@ -19,9 +19,11 @@ export default function AccuracyPage() {
       <section className="rounded-[1.75rem] border border-white/8 bg-ink-900/70 p-5 text-sm leading-relaxed text-mist-300">
         <h2 className="mb-2 font-display text-xl text-mist-100">How the score works</h2>
         <p>
-          For each beach we follow the line toward the rising sun 400 km out to sea and read low, mid and high cloud from three weather models
-          (ECMWF, GFS and ICON), plus haze from CAMS. Low cloud 25–150 km out hides the sun. High and mid cloud overhead catches colour, but only
-          if low cloud 200–400 km east isn&apos;t shading it. The models are scored separately, and their disagreement sets the confidence.
+          For each beach we follow the line toward the sun 400 km out to sea (east over the Bay of Bengal at sunrise, west over the Arabian Sea
+          at sunset) and read low, mid and high cloud from three weather models (ECMWF, GFS and ICON), plus haze from CAMS. Low cloud 25–150 km
+          out hides the sun. High and mid cloud overhead catches colour, but only if low cloud 200–400 km further out isn&apos;t shading it. A
+          sunset is the same sky in reverse: the colour peaks just after the sun goes down. The models are scored separately, and their
+          disagreement sets the confidence.
         </p>
         <p className="mt-3">
           Once we have a few hundred ratings, a machine-learning model trained on them, region by region, takes over from these rules.
@@ -37,8 +39,8 @@ async function Stats() {
     return (
       <section className="flex flex-col gap-3 rounded-[1.75rem] border border-dashed border-white/15 p-6 text-center">
         <p className="font-display text-5xl text-mist-200">{a.ratings}</p>
-        <p className="text-mist-300">ratings so far. Stats appear once forecasts can be checked against real mornings.</p>
-        <p className="text-sm text-mist-400">Rate a sunrise from any beach page to help.</p>
+        <p className="text-mist-300">ratings so far. Stats appear once forecasts can be checked against real sunrises and sunsets.</p>
+        <p className="text-sm text-mist-400">Rate a sunrise or sunset from any beach page to help.</p>
       </section>
     );
   }

@@ -1,13 +1,13 @@
 /**
- * Forecast pipeline: spots → sample points along each sunrise ray →
+ * Forecast pipeline: spots → sample points along each ray toward the rising/setting sun →
  * batched Open-Meteo fetch → per-model ray scoring → ensemble rows.
  */
 import { destination, snap, type LatLon } from "./geo";
 import { fetchAir, fetchWeather, MODELS, valueAt, type PointAir, type PointWeather } from "./openmeteo";
-import { MODEL_VERSION, scoreSunrise, RAY_KM, type ModelSample, type ScoreResult } from "./scoring";
-import type { Spot } from "./spots-data";
+import { MODEL_VERSION, scoreSun, RAY_KM, type ModelSample, type ScoreResult } from "./scoring";
+import type { Spot, SunEvent } from "./spots-data";
 import { sunInfo, type SunInfo } from "./sun";
-import { addDays, monthOf, nextSunriseDate } from "./time";
+import { addDays, monthOf, nextEventDate } from "./time";
 
 const WEATHER_GRID = 0.2; // ° — close to the models' native resolution
 const AIR_GRID = 0.4; // ° — CAMS global resolution
@@ -15,6 +15,7 @@ const AIR_GRID = 0.4; // ° — CAMS global resolution
 export interface ScoreRow {
   spot_id: number;
   target_date: string;
+  event: SunEvent;
   lead_days: number;
   sunrise: string;
   sunrise_az: number;
@@ -55,15 +56,22 @@ interface SpotPlan {
   airIdx: number[];
 }
 
-export async function runPipeline(spots: Spot[], now: Date, days = 3, log: (m: string) => void = () => {}): Promise<ScoreRow[]> {
-  const first = nextSunriseDate(now);
+export async function runPipeline(
+  allSpots: Spot[],
+  now: Date,
+  days = 3,
+  log: (m: string) => void = () => {},
+  event: SunEvent = "sunrise",
+): Promise<ScoreRow[]> {
+  const spots = allSpots.filter((s) => (s.events ?? ["sunrise"]).includes(event));
+  const first = nextEventDate(now, event);
   const dates = Array.from({ length: days }, (_, i) => addDays(first, i));
 
   const wx = new PointSet();
   const air = new PointSet();
   const plans: SpotPlan[] = spots.map((spot) => {
-    // The sunrise azimuth drifts < 0.5°/day, so one ray per spot serves all days.
-    const az = sunInfo(dates[0], spot.lat, spot.lon).azimuth;
+    // The sun's azimuth drifts < 0.5°/day, so one ray per spot serves all days.
+    const az = sunInfo(dates[0], spot.lat, spot.lon, event).azimuth;
     const rayIdx = RAY_KM.map((km) => wx.add(snap(destination(spot, az, km), WEATHER_GRID)));
     const airIdx = [0, 100].map((km) => air.add(snap(destination(spot, az, km), AIR_GRID)));
     return { spot, rayIdx, airIdx };
@@ -78,10 +86,10 @@ export async function runPipeline(spots: Spot[], now: Date, days = 3, log: (m: s
   const rows: ScoreRow[] = [];
   for (const plan of plans) {
     for (const [lead, date] of dates.entries()) {
-      const sun = sunInfo(date, plan.spot.lat, plan.spot.lon);
+      const sun = sunInfo(date, plan.spot.lat, plan.spot.lon, event);
       try {
-        const result = scoreFor(plan, sun, lead, date, weather, airData);
-        rows.push(toRow(plan.spot, date, lead, sun, result));
+        const result = scoreFor(plan, sun, lead, date, weather, airData, event);
+        rows.push(toRow(plan.spot, date, lead, sun, result, event));
       } catch (e) {
         log(`skip ${plan.spot.slug} ${date}: ${(e as Error).message}`);
       }
@@ -90,7 +98,15 @@ export async function runPipeline(spots: Spot[], now: Date, days = 3, log: (m: s
   return rows;
 }
 
-function scoreFor(plan: SpotPlan, sun: SunInfo, lead: number, date: string, weather: PointWeather[], airData: PointAir[]): ScoreResult {
+function scoreFor(
+  plan: SpotPlan,
+  sun: SunInfo,
+  lead: number,
+  date: string,
+  weather: PointWeather[],
+  airData: PointAir[],
+  event: SunEvent,
+): ScoreResult {
   const at = sun.sunrise;
   const beach = weather[plan.rayIdx[0]];
 
@@ -120,7 +136,8 @@ function scoreFor(plan: SpotPlan, sun: SunInfo, lead: number, date: string, weat
     return vs.length ? vs.reduce((a, b) => a + b, 0) / vs.length : null;
   };
 
-  return scoreSunrise({
+  return scoreSun({
+    event,
     region: plan.spot.region,
     facingAz: plan.spot.facingAz,
     sunriseAz: sun.azimuth,
@@ -134,10 +151,11 @@ function scoreFor(plan: SpotPlan, sun: SunInfo, lead: number, date: string, weat
   });
 }
 
-function toRow(spot: Spot, date: string, lead: number, sun: SunInfo, r: ScoreResult): ScoreRow {
+function toRow(spot: Spot, date: string, lead: number, sun: SunInfo, r: ScoreResult, event: SunEvent): ScoreRow {
   return {
     spot_id: spot.id,
     target_date: date,
+    event,
     lead_days: lead,
     sunrise: sun.sunrise.toISOString(),
     sunrise_az: Number(sun.azimuth.toFixed(1)),

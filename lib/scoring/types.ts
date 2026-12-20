@@ -1,7 +1,7 @@
 import type { ModelId } from "../openmeteo";
-import type { Region } from "../spots-data";
+import type { Region, SunEvent } from "../spots-data";
 
-/** Distances (km) sampled along the sunrise direction. 0 = overhead. */
+/** Distances (km) sampled toward the sun (east at sunrise, west at sunset). 0 = overhead. */
 export const RAY_KM = [0, 25, 50, 100, 150, 200, 300, 400] as const;
 export type RayKm = (typeof RAY_KM)[number];
 
@@ -23,6 +23,8 @@ export interface ModelSample {
 }
 
 export interface ScoreInput {
+  /** Defaults to sunrise. For a sunset, `sunriseAz`/`sunrise` hold the sunset azimuth/time. */
+  event?: SunEvent;
   region: Region;
   facingAz: number;
   sunriseAz: number;

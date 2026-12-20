@@ -3,12 +3,14 @@ import { Suspense } from "react";
 import { HomeHero } from "@/components/HomeHero";
 import { HomeSkeleton } from "@/components/Skeletons";
 import { RailCard, RegionSummary } from "@/components/SpotCards";
+import { EventSwitch } from "@/components/EventSwitch";
+import { EVENT_COPY, parseEvent } from "@/lib/copy";
 import { getForecast } from "@/lib/data";
-import type { Region } from "@/lib/spots-data";
-import { isStale, nextUpdate } from "@/lib/sync";
-import { dayLabel, formatTime, nextSunriseDate, shortDay } from "@/lib/time";
+import { REGIONS_FOR, type SunEvent } from "@/lib/spots-data";
+import { isStale, nextUpdate, scheduleText } from "@/lib/sync";
+import { dayLabel, formatTime, nextEvent, nextEventDate, shortDay } from "@/lib/time";
 
-export default function Home() {
+export default function Home({ searchParams }: { searchParams: Promise<{ e?: string }> }) {
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 pt-5 sm:px-6 sm:pt-8">
       <header className="flex items-center justify-between">
@@ -16,50 +18,57 @@ export default function Home() {
           <span aria-hidden className="relative size-7 overflow-hidden rounded-full bg-gradient-to-b from-magenta to-ember">
             <span className="absolute inset-x-0 bottom-0 h-1/2 bg-ink-950/80" />
           </span>
-          <span className="font-display text-lg tracking-tight">Sunrise Coast</span>
+          <span className="font-display text-lg tracking-tight">Golden Coast</span>
         </div>
-        <p className="hidden text-sm text-mist-400 sm:block">48 beaches · Digha → Kanyakumari</p>
+        <p className="hidden text-sm text-mist-400 sm:block">Sunrises in the east · sunsets in the west</p>
       </header>
       <Suspense fallback={<HomeSkeleton />}>
-        <HomeContent />
+        <HomeContent searchParams={searchParams} />
       </Suspense>
     </div>
   );
 }
 
-async function HomeContent() {
+async function HomeContent({ searchParams }: { searchParams: Promise<{ e?: string }> }) {
   await connection();
   const now = new Date();
-  const date = nextSunriseDate(now);
-  const spots = await getForecast(date);
+  const event: SunEvent = parseEvent((await searchParams).e) ?? nextEvent(now);
+  const copy = EVENT_COPY[event];
+  const date = nextEventDate(now, event);
+  const spots = await getForecast(date, event);
+  const switcher = <EventSwitch event={event} path="/" className="self-start" />;
 
   if (!spots.length) {
     return (
+      <div className="flex flex-col gap-4">
+        {switcher}
       <div className="rounded-3xl border border-white/10 bg-ink-900 p-8 text-center">
-        <p className="font-display text-2xl">No forecast yet for {shortDay(date)}</p>
-        <p className="mt-2 text-mist-300">The forecast updates by itself at 4 AM, 12 PM and 8:30 PM IST. The next update is at {formatTime(nextUpdate(now))}.</p>
+        <p className="font-display text-2xl">No {copy.lower} forecast yet for {shortDay(date)}</p>
+        <p className="mt-2 text-mist-300">The {copy.lower} forecast updates by itself at {scheduleText(event)} IST. The next update is at {formatTime(nextUpdate(now, event))}.</p>
+      </div>
       </div>
     );
   }
 
   const ranked = [...spots].sort((a, b) => b.colour - a.colour);
-  const regions: Region[] = ["north", "central", "south"];
-  const dayText = `${dayLabel(date, now)} · ${shortDay(date)}`;
+  const regions = REGIONS_FOR[event];
+  const dayText = `${dayLabel(date, now, event)} · ${copy.name} · ${shortDay(date)}`;
   const lastRun = spots.reduce((a, s) => (s.run_time > a ? s.run_time : a), spots[0].run_time);
   const updated = formatTime(lastRun);
-  const stale = isStale(lastRun, now);
+  const stale = isStale(lastRun, now, event);
 
   return (
     <>
-      <HomeHero spots={spots} dayText={dayText} />
+      {switcher}
+      <HomeHero spots={spots} dayText={dayText} event={event} />
 
       <section aria-labelledby="best-title" className="flex flex-col gap-3">
         <div className="flex items-baseline justify-between">
           <h2 id="best-title" className="font-display text-2xl">
-            Best on the coast
+            Best {copy.lower}s on the {copy.side} coast
           </h2>
           <span className={`text-right text-xs ${stale ? "text-ember" : "text-mist-400"}`}>
-            {stale ? `Forecast is late · last updated ${updated}` : `Updated ${updated} · next ${formatTime(nextUpdate(now))}`}
+            {stale ? `Forecast is late · last updated ${updated}` : `Updated ${updated} · next ${formatTime(nextUpdate(now, event))}`}
           </span>
         </div>
         <div className="no-scrollbar -mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2 sm:-mx-6 sm:px-6">
@@ -71,7 +80,7 @@ async function HomeContent() {
 
       <section aria-labelledby="regions-title" className="flex flex-col gap-3">
         <h2 id="regions-title" className="font-display text-2xl">
-          Every beach, north to south
+          Every {copy.side} coast beach, north to south
         </h2>
         <div className="grid gap-4 lg:grid-cols-3">
           {regions.map((r) => (

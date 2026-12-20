@@ -3,7 +3,7 @@ import { labelFor } from "./label";
 import type { Factor, LayerSample, ModelParts, ScoreInput, ScoreResult } from "./types";
 import { RAY_KM } from "./types";
 
-export const MODEL_VERSION = "ray-v1";
+export const MODEL_VERSION = "ray-v2";
 
 const clamp = (v: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
 const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
@@ -21,6 +21,11 @@ export function angleDiff(a: number, b: number): number {
 }
 
 export function scoreSunrise(input: ScoreInput): ScoreResult {
+  return scoreSun(input);
+}
+
+/** Score a sunrise or a sunset (`input.event`). */
+export function scoreSun(input: ScoreInput): ScoreResult {
   const usable = input.models.filter((m) => m.ray.length === RAY_KM.length);
   if (!usable.length) throw new Error("no usable model data");
 
@@ -49,22 +54,16 @@ export function scoreSunrise(input: ScoreInput): ScoreResult {
     return { km, low: r1(mean(rows.map((r) => r.low))), mid: r1(mean(rows.map((r) => r.mid))), high: r1(mean(rows.map((r) => r.high))) };
   });
 
-  // Peak colour window: pre-sunrise if there is a lit cloud canvas, otherwise
-  // around the moment the disc appears.
+  // Peak colour window (minutes relative to sunrise): before sunrise if there is a
+  // lit cloud canvas, otherwise around the moment the disc appears. A sunset is the
+  // same sky in reverse: the afterglow peaks after the sun has gone.
   const min = 60_000;
   const t = input.sunrise.getTime();
-  let peakStart: Date;
-  let peakEnd: Date;
-  if (parts.cloudColour > parts.glow && parts.cloudColour > 0.2) {
-    peakStart = new Date(t - 22 * min);
-    peakEnd = new Date(t + 4 * min);
-  } else if (pSun >= 0.5) {
-    peakStart = new Date(t - 8 * min);
-    peakEnd = new Date(t + 12 * min);
-  } else {
-    peakStart = new Date(t - 15 * min);
-    peakEnd = new Date(t + 5 * min);
-  }
+  let [from, to] =
+    parts.cloudColour > parts.glow && parts.cloudColour > 0.2 ? [-22, 4] : pSun >= 0.5 ? [-8, 12] : [-15, 5];
+  if (input.event === "sunset") [from, to] = [-to, -from];
+  const peakStart = new Date(t + from * min);
+  const peakEnd = new Date(t + to * min);
   const roundMin = (d: Date) => new Date(Math.round(d.getTime() / min) * min);
 
   const factors = explain(parts, ray, input, agreement, perModel.length, offAxis);
@@ -85,6 +84,7 @@ export function scoreSunrise(input: ScoreInput): ScoreResult {
     },
     features: {
       model_version: MODEL_VERSION,
+      event: input.event ?? "sunrise",
       region: input.region,
       month: input.month,
       lead_days: input.leadDays,
@@ -112,6 +112,9 @@ function explain(
 ): Factor[] {
   const f: Factor[] = [];
   const pct = (v: number) => `${Math.round(v)}%`;
+  const sunset = input.event === "sunset";
+  const ev = sunset ? "sunset" : "sunrise";
+  const toward = sunset ? "west" : "east";
 
   // 1. Horizon low cloud
   const offshore = ray.filter((r) => r.km >= 25 && r.km <= 150);
@@ -135,13 +138,13 @@ function explain(
     else f.push({ key: "canvas-mid", status: "good", text: `Mid-level cloud to light up (${pct(p.midCanvas)})`, impact: 55 + p.midCanvas / 5 });
   }
   if (!hasCanvas) {
-    f.push({ key: "canvas", status: "warn", text: "Mostly clear sky: a clean sunrise, but little cloud colour", impact: 45 });
+    f.push({ key: "canvas", status: "warn", text: `Mostly clear sky: a clean ${ev}, but little cloud colour`, impact: 45 });
   }
 
   // 3. Light path to the canvas
   if (hasCanvas) {
     const lp = Math.min(p.lightPathHigh, p.lightPathMid);
-    if (lp < 0.55) f.push({ key: "lightpath", status: "bad", text: "Low cloud 200–400 km east will shade the clouds overhead", impact: 70 });
+    if (lp < 0.55) f.push({ key: "lightpath", status: "bad", text: `Low cloud 200–400 km ${toward} will shade the clouds overhead`, impact: 70 });
     else if (lp > 0.8) f.push({ key: "lightpath", status: "good", text: "Clear light path to light the clouds from below", impact: 50 });
   }
 
@@ -159,15 +162,15 @@ function explain(
   }
 
   // 6. Rain / mist
-  if (p.precip >= 0.2) f.push({ key: "rain", status: "bad", text: `Rain likely around sunrise (${p.precip.toFixed(1)} mm/h)`, impact: 85 });
+  if (p.precip >= 0.2) f.push({ key: "rain", status: "bad", text: `Rain likely around ${ev} (${p.precip.toFixed(1)} mm/h)`, impact: 85 });
   if (p.rh >= 90) f.push({ key: "mist", status: "warn", text: `Humid (${pct(p.rh)}): sea mist likely on the horizon`, impact: 45 });
 
   // 7. Geometry
-  if (offAxis > 85) f.push({ key: "geometry", status: "warn", text: "Sun rises along the coastline, not over open sea", impact: 52 });
+  if (offAxis > 85) f.push({ key: "geometry", status: "warn", text: sunset ? "Sun sets along the coastline, not into open sea" : "Sun rises along the coastline, not over open sea", impact: 52 });
 
   // 8. Agreement
   if (nModels > 1) {
-    if (agreement < 0.6) f.push({ key: "agreement", status: "warn", text: "Weather models disagree: check again at 4:30 AM", impact: 58 });
+    if (agreement < 0.6) f.push({ key: "agreement", status: "warn", text: sunset ? "Weather models disagree: check again after 3 PM" : "Weather models disagree: check again at 4:30 AM", impact: 58 });
     else if (agreement > 0.85) f.push({ key: "agreement", status: "good", text: `All ${nModels} weather models agree`, impact: 35 });
   }
 

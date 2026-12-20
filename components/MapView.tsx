@@ -25,8 +25,11 @@ import { useTheme } from "./ThemePicker";
 
 const FALLBACK_STYLE =
   "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json";
-// The east coast with room for the sunrise wedges; the map can't wander off to other continents.
-const COAST_BOUNDS: [number, number, number, number] = [76.8, 7.6, 89.2, 22.4];
+// Each coast with room for the sun-direction wedges; the map can't wander off to other continents.
+const COAST_BOUNDS: Record<"sunrise" | "sunset", [number, number, number, number]> = {
+  sunrise: [76.8, 7.6, 89.2, 22.4],
+  sunset: [70.6, 7.6, 78.2, 19.6],
+};
 const MAX_BOUNDS: [number, number, number, number] = [62, -2, 104, 32];
 
 // Served from /public (copied on install by scripts/copy-maplibre-worker.mjs).
@@ -37,10 +40,14 @@ export default function MapView({
   dates,
   dayNames,
   forecasts,
+  event = "sunrise",
+  switcher,
 }: {
   dates: string[];
   dayNames: string[];
   forecasts: Record<string, SpotScore[]>;
+  event?: "sunrise" | "sunset";
+  switcher?: React.ReactNode;
 }) {
   const [day, setDay] = useState(0);
   const [selected, setSelected] = useState<string | null>(null);
@@ -94,7 +101,7 @@ export default function MapView({
     };
   }, [spots]);
 
-  // Sunrise-direction wedges.
+  // Sun-direction wedges (toward sunrise or sunset).
   const wedges = useMemo(
     () => ({
       type: "FeatureCollection" as const,
@@ -150,10 +157,11 @@ export default function MapView({
       )}
       {style && (
         <MapGL
+          key={event}
           ref={mapRef}
           mapStyle={style}
           initialViewState={{
-            bounds: COAST_BOUNDS,
+            bounds: COAST_BOUNDS[event],
             fitBoundsOptions: {
               padding: { top: 100, bottom: 130, left: 24, right: 24 },
             },
@@ -231,9 +239,10 @@ export default function MapView({
 
       {/* Day switcher + legend */}
       <div className="pointer-events-none absolute inset-x-0 top-0 flex flex-col items-center gap-2 p-3 pt-[max(env(safe-area-inset-top),12px)]">
+        {switcher && <div className="pointer-events-auto">{switcher}</div>}
         <div
           role="tablist"
-          aria-label="Morning"
+          aria-label={event === "sunset" ? "Evening" : "Morning"}
           className="pointer-events-auto flex gap-1 rounded-full border border-white/10 bg-ink-900/85 p-1 backdrop-blur-xl"
         >
           {dates.map((d, i) => (
@@ -280,7 +289,7 @@ export default function MapView({
               <div className="min-w-0 flex-1">
                 <p className="truncate font-display text-lg">{sel.name}</p>
                 <p className="text-xs text-mist-400">
-                  {sel.state} · sunrise {formatTime(sel.sunrise)} · ☀{" "}
+                  {sel.state} · {event} {formatTime(sel.sunrise)} · ☀{" "}
                   {Math.round(sel.p_sun * 100)}%
                 </p>
                 <div className="mt-1 flex items-center gap-2">

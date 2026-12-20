@@ -28,6 +28,8 @@ export async function scoresFor(date: string): Promise<AlertScore[]> {
     .from("latest_scores")
     .select("slug,name,colour,label,p_sun,sunrise,peak_start")
     .eq("target_date", date)
+    .eq("event", "sunrise")
+    .contains("events", ["sunrise"])
     .order("colour", { ascending: false });
   if (error) throw new Error(error.message);
   return (data ?? []) as AlertScore[];

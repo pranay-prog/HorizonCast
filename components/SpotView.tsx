@@ -4,7 +4,7 @@ import { Bell } from "lucide-react";
 import { motion } from "motion/react";
 import Link from "next/link";
 import { useState } from "react";
-import { arriveBy, verdict } from "@/lib/copy";
+import { arriveBy, EVENT_COPY, verdict } from "@/lib/copy";
 import { compass } from "@/lib/palette";
 import { formatTime } from "@/lib/time";
 import type { SpotScoreDetail } from "@/lib/types";
@@ -17,13 +17,16 @@ import { TwilightTimeline } from "./TwilightTimeline";
 import { ModelAgreement, WhyPanel } from "./WhyPanel";
 
 export function SpotView({ days, dayNames }: { days: SpotScoreDetail[]; dayNames: string[] }) {
+  const event = days[0]?.event ?? "sunrise";
+  const copy = EVENT_COPY[event];
+  const when = copy.when;
   const [i, setI] = useState(0);
   const d = days[i];
 
   return (
     <div className="flex flex-col gap-5">
       {/* 3-day strip */}
-      <div role="tablist" aria-label="Choose a morning" className="grid grid-cols-3 gap-2">
+      <div role="tablist" aria-label={`Choose a ${when}`} className="grid grid-cols-3 gap-2">
         {days.map((day, k) => (
           <button
             key={day.target_date}
@@ -49,7 +52,7 @@ export function SpotView({ days, dayNames }: { days: SpotScoreDetail[]; dayNames
       <div id="day-panel" role="tabpanel" className="flex flex-col gap-5">
         {/* Hero */}
         <section className="on-sky relative isolate overflow-hidden rounded-[2rem] border border-white/10">
-          <SkyScene score={d.colour} pSun={d.p_sun} sceneKey={d.target_date} />
+          <SkyScene score={d.colour} pSun={d.p_sun} sceneKey={d.target_date} event={event} />
           <motion.div key={d.target_date} initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="relative flex min-h-72 flex-col justify-between gap-6 p-5 sm:p-7">
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-end gap-3 text-snow">
@@ -60,6 +63,7 @@ export function SpotView({ days, dayNames }: { days: SpotScoreDetail[]; dayNames
                 </div>
               </div>
               <div className="flex gap-2">
+                {event === "sunrise" && (
                 <Link
                   href={`/alerts?spot=${d.slug}`}
                   aria-label={`Get alerts for ${d.name}`}
@@ -68,34 +72,35 @@ export function SpotView({ days, dayNames }: { days: SpotScoreDetail[]; dayNames
                   <Bell size={16} aria-hidden />
                   <span className="hidden sm:inline">Alert me</span>
                 </Link>
-                <ShareButton slug={d.slug} name={d.name} score={d.colour} label={d.label} time={formatTime(d.sunrise)} />
+                )}
+                <ShareButton slug={d.slug} name={d.name} score={d.colour} label={d.label} time={formatTime(d.sunrise)} event={event} />
               </div>
             </div>
-            <p className="max-w-md text-balance text-snow/90">{verdict(d.label, d.p_sun)}</p>
+            <p className="max-w-md text-balance text-snow/90">{verdict(d.label, d.p_sun, event)}</p>
             <dl className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-2xl bg-black/30 p-3 text-snow backdrop-blur-md sm:grid-cols-4">
               <Stat term="Sun visible" value={`${Math.round(d.p_sun * 100)}%`} />
-              <Stat term="Sunrise" value={formatTime(d.sunrise)} />
+              <Stat term={copy.name} value={formatTime(d.sunrise)} />
               <Stat term="Arrive by" value={formatTime(arriveBy(d.peak_start))} />
-              <Stat term="Sun rises" value={`${Math.round(d.sunrise_az)}° ${compass(d.sunrise_az)}`} />
+              <Stat term={event === "sunset" ? "Sun sets" : "Sun rises"} value={`${Math.round(d.sunrise_az)}° ${compass(d.sunrise_az)}`} />
             </dl>
           </motion.div>
         </section>
 
-        <Card title="Where to look" hint="Which way the sun comes up, and how it climbs">
-          <WhereToLook d={d} />
+        <Card title="Where to look" hint={event === "sunset" ? "Which way the sun goes down, and how it sinks" : "Which way the sun comes up, and how it climbs"}>
+          <WhereToLook d={d} event={event} />
         </Card>
 
         <div className="grid gap-5 lg:grid-cols-[1.25fr_1fr]">
-          <Card title="Sky toward the sunrise" hint="Cloud along a 400 km line out to sea">
-            <SkyCrossSection ray={d.layers.ray} sunriseAz={d.sunrise_az} colour={d.colour} />
+          <Card title={`Sky toward the ${copy.lower}`} hint="Cloud along a 400 km line out to sea">
+            <SkyCrossSection ray={d.layers.ray} sunriseAz={d.sunrise_az} colour={d.colour} event={event} />
           </Card>
           <Card title="Why this score">
             <WhyPanel factors={d.factors} />
           </Card>
         </div>
 
-        <Card title="Twilight timeline" hint="Drag to see how the morning unfolds">
-          <TwilightTimeline civilDawn={d.civil_dawn} sunrise={d.sunrise} peakStart={d.peak_start} peakEnd={d.peak_end} colour={d.colour} />
+        <Card title="Twilight timeline" hint={`Drag to see how the ${when} unfolds`}>
+          <TwilightTimeline civilDawn={d.civil_dawn} sunrise={d.sunrise} peakStart={d.peak_start} peakEnd={d.peak_end} colour={d.colour} event={event} />
         </Card>
 
         <Card title="How sure are we?">
@@ -103,7 +108,7 @@ export function SpotView({ days, dayNames }: { days: SpotScoreDetail[]; dayNames
             <ConfidenceBadge confidence={d.confidence} />
             <ModelAgreement models={d.layers.models} agreement={d.agreement} />
             <p className="text-xs text-mist-400">
-              Three global weather models score the morning separately. When they disagree, confidence drops, and it drops further for mornings
+              Three global weather models score the {when} separately. When they disagree, confidence drops, and it drops further for {when}s
               further ahead. Forecast run {formatTime(d.run_time)}.
             </p>
           </div>

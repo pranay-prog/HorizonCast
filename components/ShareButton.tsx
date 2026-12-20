@@ -3,15 +3,31 @@
 import { Check, Share2 } from "lucide-react";
 import { useState } from "react";
 
-export function ShareButton({ slug, name, score, label, time, className = "" }: { slug: string; name: string; score: number; label: string; time: string; className?: string }) {
+export function ShareButton({
+  slug,
+  name,
+  score,
+  label,
+  time,
+  event = "sunrise",
+  className = "",
+}: {
+  slug: string;
+  name: string;
+  score: number;
+  label: string;
+  time: string;
+  event?: "sunrise" | "sunset";
+  className?: string;
+}) {
   const [copied, setCopied] = useState(false);
 
   async function share() {
     const url = `${location.origin}/spot/${slug}`;
-    const text = `${name} · ${score} (${label}) · sunrise ${time}`;
+    const text = `${name} · ${score} (${label}) · ${event} ${time}`;
     try {
       if (navigator.share) {
-        await navigator.share({ title: `Sunrise at ${name}`, text, url });
+        await navigator.share({ title: `${event === "sunset" ? "Sunset" : "Sunrise"} at ${name}`, text, url });
         return;
       }
       await navigator.clipboard.writeText(`${text}\n${url}`);

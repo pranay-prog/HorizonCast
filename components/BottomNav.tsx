@@ -1,12 +1,12 @@
 "use client";
 
-import { Bell, Map, Navigation, Sunrise, Target } from "lucide-react";
+import { Bell, Map, Navigation, SunMedium, Target } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ThemePicker } from "./ThemePicker";
 
 const ITEMS = [
-  { href: "/", label: "Sunrise", icon: Sunrise },
+  { href: "/", label: "Today", icon: SunMedium },
   { href: "/map", label: "Map", icon: Map },
   { href: "/near", label: "Near me", icon: Navigation },
   { href: "/alerts", label: "Alerts", icon: Bell },
