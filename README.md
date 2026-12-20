@@ -1,4 +1,4 @@
-# Golden Coast
+# HorizonCast
 
 **Find out where on India's coast the next sunrise or sunset is worth going out for.**
 
