@@ -2,6 +2,8 @@
 
 **Find out where on India's coast the next sunrise or sunset is worth going out for.**
 
+**Live app: [sunrise-coast.vercel.app](https://sunrise-coast.vercel.app)** · Works on phones too: open it and choose *Add to Home Screen*.
+
 - **East coast sunrises:** 48 hand-picked beaches from Bakkhali and Digha down to Kanyakumari.
 - **West coast sunsets:** 38 beaches from Mumbai (Juhu, Girgaon Chowpatty) through the Konkan, Goa,
   Karnataka and Kerala to Kanyakumari's Sunset Point.
