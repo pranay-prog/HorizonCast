@@ -13,14 +13,14 @@ const fraunces = Fraunces({ variable: "--font-fraunces", subsets: ["latin"], axe
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: { default: "Golden Coast · Sunrise and sunset forecasts for India's beaches", template: "%s · Golden Coast" },
+  title: { default: "HorizonCast · Sunrise and sunset forecasts for India's beaches", template: "%s · HorizonCast" },
   keywords: ["sunrise time today", "sunset time today", "sunrise forecast", "sunset forecast", "India beaches", "Goa sunset", "Kerala sunset", "Puri sunrise", "Kanyakumari sunrise", "golden hour"],
-  openGraph: { type: "website", siteName: "Golden Coast", locale: "en_IN" },
+  openGraph: { type: "website", siteName: "HorizonCast", locale: "en_IN" },
   twitter: { card: "summary_large_image" },
   description:
     "Sunrise forecasts for 48 east coast beaches (Digha to Kanyakumari) and sunset forecasts for 38 west coast beaches (Mumbai to Kanyakumari). Cloud layers, haze and model agreement turned into one score.",
-  applicationName: "Golden Coast",
-  appleWebApp: { capable: true, title: "Golden Coast", statusBarStyle: "black-translucent" },
+  applicationName: "HorizonCast",
+  appleWebApp: { capable: true, title: "HorizonCast", statusBarStyle: "black-translucent" },
 };
 
 export const viewport: Viewport = {

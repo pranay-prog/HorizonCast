@@ -52,7 +52,7 @@ export async function handleUpdate(update: TgUpdate, tg: Telegram, store: BotSto
         }
         return;
       }
-      await tg.send(chatId, `🌅 <b>Golden Coast</b>\nI tell you the evening before when a sunrise on India's east coast is worth waking up for.\n\n/best shows tomorrow's top spots.${appLink}`);
+      await tg.send(chatId, `🌅 <b>HorizonCast</b>\nI tell you the evening before when a sunrise on India's east coast is worth waking up for.\n\n/best shows tomorrow's top spots.${appLink}`);
       return;
     }
     case "/status": {

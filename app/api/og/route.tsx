@@ -20,7 +20,7 @@ export async function GET(request: Request) {
     (
       <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", justifyContent: "space-between", padding: 64, color: "white", background: `linear-gradient(180deg, ${a} 0%, ${b} 40%, ${c} 72%, ${e} 100%)`, fontFamily: "serif", position: "relative" }}>
         <div style={{ position: "absolute", left: 760, top: 360, width: 360, height: 360, borderRadius: 999, background: "radial-gradient(circle, #fff4d6 0%, #ffd27a 22%, transparent 65%)", display: "flex" }} />
-        <div style={{ display: "flex", fontSize: 30, opacity: 0.85, letterSpacing: 2 }}>GOLDEN COAST · {event.toUpperCase()} · {d ? shortDay(d.target_date).toUpperCase() : ""}</div>
+        <div style={{ display: "flex", fontSize: 30, opacity: 0.85, letterSpacing: 2 }}>HORIZONCAST · {event.toUpperCase()} · {d ? shortDay(d.target_date).toUpperCase() : ""}</div>
         <div style={{ display: "flex", flexDirection: "column" }}>
           <div style={{ display: "flex", fontSize: 68 }}>{spot.name}</div>
           <div style={{ display: "flex", alignItems: "flex-end", gap: 28 }}>

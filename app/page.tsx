@@ -27,7 +27,7 @@ export default function Home({ searchParams }: { searchParams: Promise<{ e?: str
           <span aria-hidden className="relative size-7 overflow-hidden rounded-full bg-gradient-to-b from-magenta to-ember">
             <span className="absolute inset-x-0 bottom-0 h-1/2 bg-ink-950/80" />
           </span>
-          <span className="font-display text-lg tracking-tight">Golden Coast</span>
+          <span className="font-display text-lg tracking-tight">HorizonCast</span>
         </div>
         <p className="hidden text-sm text-mist-400 sm:block">Sunrises in the east · sunsets in the west</p>
       </header>

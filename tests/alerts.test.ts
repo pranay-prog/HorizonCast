@@ -80,6 +80,6 @@ describe("bot", () => {
     await handleUpdate(msg("/start '; drop table"), tg, store, null);
     expect(link).not.toHaveBeenCalled();
     expect(sent).toHaveLength(1);
-    expect(sent[0]).toContain("Golden Coast");
+    expect(sent[0]).toContain("HorizonCast");
   });
 });
